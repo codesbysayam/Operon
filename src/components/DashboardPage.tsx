@@ -1,34 +1,36 @@
 import React from 'react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
-import { ApprovalCase, AuditLogEntry, AnalyticsData, WorkflowDefinition, WorkspaceType, PolicyConfig } from '../types';
+import {
+  ApprovalCase,
+  AuditLogEntry,
+  AnalyticsData,
+  WorkflowDefinition,
+  WorkspaceType,
+  PolicyConfig,
+} from '../types';
 import { StatusBadge } from './StatusBadge';
 import { DecisionFabricVisualizer } from './DecisionFabricVisualizer';
 import { RecentWorkflowsWidget } from './RecentWorkflowsWidget';
-import { GuidedDemoTourBanner } from './GuidedDemoTourBanner';
 import {
   Play,
   CheckCircle2,
-  Shield,
-  XCircle,
   Clock,
   TrendingUp,
   Bot,
   Zap,
   Plus,
   ArrowRight,
-  GitMerge,
   Sparkles,
   ChevronRight,
   Layers,
-  PieChart as PieChartIcon,
   ShieldCheck,
-  FlaskConical,
   Activity,
-  UserCheck,
-  Cpu,
-  RotateCw,
   Sliders,
   Award,
+  AlertTriangle,
+  FileCheck2,
+  Check,
+  Circle,
+  HelpCircle,
 } from 'lucide-react';
 
 interface DashboardPageProps {
@@ -56,7 +58,20 @@ interface DashboardPageProps {
   onOpenSimulator?: () => void;
   onOpenArchitecture?: () => void;
   onOpenDemoScenario?: () => void;
-  onInjectDemoCase?: (workspace?: WorkspaceType, amount?: number) => void;
+  onRunScenario?: (scenario: 'A' | 'B' | 'C') => Promise<void> | void;
+  onInjectDemoCase?: (
+    workspace?: WorkspaceType,
+    customData?:
+      | {
+          amount?: number;
+          riskScore?: number;
+          title?: string;
+          customerName?: string;
+        }
+      | number
+  ) => void;
+  onResetDemoData?: () => void;
+  onResetAndRunDemo?: () => Promise<void> | void;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -84,27 +99,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onOpenSimulator,
   onOpenArchitecture,
   onOpenDemoScenario,
+  onRunScenario,
   onInjectDemoCase,
+  onResetDemoData,
+  onResetAndRunDemo,
 }) => {
   const workspaceWorkflows = workflows.filter((w) => w.workspace === activeWorkspace);
   const workspaceCases = cases.filter((c) => c.workspace === activeWorkspace);
-  const pendingCasesCount = workspaceCases.filter((c) => c.status === 'pending').length;
-  
-  const wsPendingCount = workspaceCases.filter((c) => c.status === 'pending').length;
-  const wsApprovedCount = workspaceCases.filter((c) => c.status === 'approved').length;
-  const wsRejectedCount = workspaceCases.filter((c) => c.status === 'rejected').length;
+  const pendingCases = cases.filter((c) => c.status === 'pending');
+  const pendingCasesCount = pendingCases.length;
 
-  const caseStatusData = [
-    { name: 'Pending Review', value: wsPendingCount, color: '#FFB000' },
-    { name: 'Approved', value: wsApprovedCount, color: '#22D3A7' },
-    { name: 'Rejected', value: wsRejectedCount, color: '#FF5C6C' },
-  ];
+  const priorityCase =
+    cases.find((c) => c.caseNumber === 'CS-2041') ||
+    cases.find((c) => c.status === 'pending') ||
+    cases[0];
 
   const mainWorkflow = workspaceWorkflows[0] || workflows[0] || {
     id: 'wf-1',
     name: 'Customer Support Automation Plan',
-    description:
-      'AI customer support system that classifies incoming requests, determines priority, drafts responses, and enforces policy refund caps.',
+    description: 'Autonomous refund triage, duplicate charge reconciliation, and policy cap enforcement.',
     workspace: 'support',
     status: 'completed',
     totalRuns: 42,
@@ -113,185 +126,92 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     pipeline: [],
   };
 
-  const workspaceLabel =
-    activeWorkspace === 'support'
-      ? 'Customer Support Operations'
-      : activeWorkspace === 'finance'
-      ? 'Finance & Accounting Operations'
-      : activeWorkspace === 'hr'
-      ? 'HR & Provisioning Operations'
-      : 'General Enterprise Operations';
-
-  const filteredLogs = auditLogs.filter(
-    (log) => !log.workspace || log.workspace === activeWorkspace
-  );
-
   return (
     <div
       id="dashboard-container"
-      className="flex-1 overflow-y-auto px-6 py-6 text-white space-y-6 select-none font-sans max-w-[1600px] mx-auto w-full"
+      className="flex-1 overflow-y-auto px-4 md:px-6 py-6 text-white space-y-6 select-none font-sans max-w-[1600px] mx-auto w-full"
     >
-      {/* 0. INTERACTIVE GUIDED DEMO TOUR BANNER */}
-      <GuidedDemoTourBanner
-        currentCase={cases.find((c) => c.status === 'pending') || cases[0] || null}
-        pendingCasesCount={pendingCasesCount}
-        onTriggerScenario={(scenario) => {
-          if (scenario === 'A') {
-            if (onInjectDemoCase) {
-              onInjectDemoCase('support', 45);
-            } else if (onOpenDemoScenario) {
-              onOpenDemoScenario();
-            }
-          } else if (scenario === 'B') {
-            if (onInjectDemoCase) {
-              onInjectDemoCase('support', 249.5);
-            } else if (onOpenDemoScenario) {
-              onOpenDemoScenario();
-            }
-          } else {
-            if (onInjectDemoCase) {
-              onInjectDemoCase('finance', 4500);
-            } else if (onOpenDemoScenario) {
-              onOpenDemoScenario();
-            }
-          }
-        }}
-        onApproveCase={(caseId) => onApprove(caseId)}
-        onOpenApprovals={() => onNavigateToTab?.('approvals')}
-        onOpenSimulator={() => onOpenSimulator?.()}
-        onOpenCertificate={(c) => {
-          const target = c || cases.find((x) => x.status === 'approved') || cases[0];
-          if (target && onOpenCertificate) {
-            onOpenCertificate(target);
-          }
-        }}
-        executionMode="DEMO"
-        activeWorkspace={activeWorkspace}
-        onLaunchScenario={onOpenDemoScenario}
-        onOpenPolicySimulator={onOpenSimulator}
-        onNavigateApprovals={() => onNavigateToTab?.('approvals')}
-      />
-
-      {/* 1. HERO SECTION (Compact 220-260px Height) */}
-      <section
-        id="dashboard-hero"
-        className="p-6 md:p-8 rounded-[24px] bg-white/[0.04] border border-white/[0.08] relative overflow-hidden backdrop-blur-xl"
-      >
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 relative z-10">
-          <div className="space-y-3 max-w-2xl">
-            {/* Eyebrow */}
+      {/* 1. GREETING & ATTENTION STATUS BANNER */}
+      <section className="p-6 md:p-7 rounded-2xl bg-[#101216] border border-white/[0.08] relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
             <div className="flex items-center space-x-2">
-              <span className="meta-label text-[#FFB000]">
-                {activeWorkspace.toUpperCase()} / OPERATIONS
+              <span className="text-[10px] font-mono font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-amber-500/15 text-[#FFB000] border border-amber-500/30">
+                OPERON CONTROL CENTER
               </span>
-              <span className="text-white/20">•</span>
-              <span className="meta-label text-white/50">Multi-Agent Engine</span>
+              <span className="text-white/30">•</span>
+              <span className="text-xs text-white/50 font-mono uppercase">
+                {activeWorkspace} Workspace
+              </span>
             </div>
 
-            {/* Page Title: 32-38px, font-weight 650, letter-spacing -0.035em */}
-            <h1 className="page-title leading-tight">
-              {workspaceLabel}
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white">
+              Good morning, Sayam.
             </h1>
-
-            {/* Description */}
-            <p className="text-xs md:text-sm text-white/60 leading-relaxed font-normal">
-              Real-time monitoring of multi-agent workflows, approval gates, execution progress and operational security.
+            <p className="text-xs md:text-sm text-white/60">
+              OPERON is handling the repetitive work. You stay in control of the decisions that matter.
             </p>
 
-            {/* Workspace Segmented Control */}
-            <div className="pt-2 flex items-center flex-wrap gap-1.5">
+            {/* Quick Priority Counters */}
+            <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
               <button
-                onClick={() => setActiveWorkspace('support')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  activeWorkspace === 'support'
-                    ? 'bg-white/[0.12] text-white border border-white/[0.15] shadow-sm'
-                    : 'text-white/50 hover:text-white/80 hover:bg-white/[0.04]'
-                }`}
+                onClick={() => onNavigateToTab?.('approvals')}
+                className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-200 transition-colors cursor-pointer"
               >
-                Customer Support
+                <span className="w-2 h-2 rounded-full bg-[#FFB000]" />
+                <span className="font-semibold">{pendingCasesCount} decisions need review</span>
               </button>
+
               <button
-                onClick={() => setActiveWorkspace('finance')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  activeWorkspace === 'finance'
-                    ? 'bg-white/[0.12] text-white border border-white/[0.15] shadow-sm'
-                    : 'text-white/50 hover:text-white/80 hover:bg-white/[0.04]'
-                }`}
+                onClick={() => onNavigateToTab?.('cases')}
+                className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 text-sky-200 transition-colors cursor-pointer"
               >
-                Finance Ops
+                <Clock className="w-3.5 h-3.5 text-sky-400" />
+                <span>2 cases approaching SLA</span>
               </button>
+
               <button
-                onClick={() => setActiveWorkspace('hr')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  activeWorkspace === 'hr'
-                    ? 'bg-white/[0.12] text-white border border-white/[0.15] shadow-sm'
-                    : 'text-white/50 hover:text-white/80 hover:bg-white/[0.04]'
-                }`}
+                onClick={() => onNavigateToTab?.('incidents')}
+                className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white/70 transition-colors cursor-pointer"
               >
-                HR Operations
-              </button>
-              <button
-                onClick={() => setActiveWorkspace('operations')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  activeWorkspace === 'operations'
-                    ? 'bg-white/[0.12] text-white border border-white/[0.15] shadow-sm'
-                    : 'text-white/50 hover:text-white/80 hover:bg-white/[0.04]'
-                }`}
-              >
-                General Ops
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3A7]" />
+                <span>0 critical incidents</span>
               </button>
             </div>
           </div>
 
-          {/* Right Action CTAs */}
-          <div className="flex sm:flex-col items-center sm:items-end gap-2.5 shrink-0">
+          {/* Quick Actions */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
-              id="hero-create-workflow-btn"
-              onClick={onOpenCreateWorkflow}
-              className="btn-primary min-h-[42px] px-5"
+              onClick={() => onNavigateToTab?.('judge')}
+              className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#FFB000] text-[#090A0C] font-semibold text-xs shadow-sm hover:bg-amber-400 transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#08090D] stroke-[2.5]" />
-              <span>Create Workflow</span>
+              <Award className="w-4 h-4" />
+              <span>3-Min Judge Demo</span>
             </button>
 
-            <div className="flex items-center gap-2">
-              {onOpenSimulator && (
-                <button
-                  onClick={onOpenSimulator}
-                  className="btn-secondary min-h-[38px] px-3.5 text-xs text-[#FFB000] border-amber-500/30 hover:border-amber-500/60"
-                  title="Test policy boundaries and auto-refund caps"
-                >
-                  <Sliders className="w-3.5 h-3.5 text-[#FFB000]" />
-                  <span>Simulator</span>
-                </button>
-              )}
-
-              {onOpenArchitecture && (
-                <button
-                  onClick={onOpenArchitecture}
-                  className="btn-secondary min-h-[38px] px-3.5 text-xs text-purple-300 border-purple-500/30 hover:border-purple-500/60"
-                  title="View 8-agent topology and invariant data flow"
-                >
-                  <Layers className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Architecture</span>
-                </button>
-              )}
-            </div>
+            <button
+              onClick={() => onNavigateToTab?.('approvals')}
+              className="btn-secondary text-xs h-9 px-4"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#FFB000]" />
+              <span>Review Decisions</span>
+            </button>
 
             <button
               onClick={() => onTriggerRun(mainWorkflow.id)}
               disabled={isExecuting}
-              className="btn-secondary min-h-[38px] px-4 text-xs"
+              className="btn-secondary text-xs h-9 px-4"
             >
               {isExecuting ? (
                 <>
                   <Sparkles className="w-3.5 h-3.5 text-[#FFB000] animate-spin" />
-                  <span>Executing...</span>
+                  <span>OPERON Running...</span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current text-white/70" />
-                  <span>Run Simulation</span>
+                  <span>Trigger Pipeline</span>
                 </>
               )}
             </button>
@@ -299,139 +219,350 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* 2. KPI / METRIC SYSTEM (Horizontal Grid with Restrained Monochrome Surfaces) */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        {/* RUNNING */}
-        <div
-          onClick={() => onNavigateToTab?.('workflows')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Running</span>
-            <span className="status-dot-running" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-white">
-              {isExecuting ? 1 : 0}
-            </div>
-            <div className="text-[11px] text-[#22D3A7] font-medium mt-0.5">
-              +12.4% <span className="text-white/40 font-normal">Active</span>
-            </div>
+      {/* QUICK OPERATIONS & CONTROLS RIBBON */}
+      <section className="p-4 rounded-xl bg-[#0E1015] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center space-x-2">
+          <span className="text-[10px] font-mono uppercase text-[#FFB000] font-semibold tracking-wider">
+            Quick Actions:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              onClick={() => onNavigateToTab?.('cases')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Plus className="w-3 h-3 text-[#FFB000]" />
+              <span>New Case</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateToTab?.('approvals')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <ShieldCheck className="w-3 h-3 text-amber-400" />
+              <span>Approvals Queue</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateToTab?.('workflows')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Layers className="w-3 h-3 text-sky-400" />
+              <span>Workflows</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateToTab?.('governance')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Sliders className="w-3 h-3 text-purple-400" />
+              <span>Policy Engine</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateToTab?.('agents')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Bot className="w-3 h-3 text-emerald-400" />
+              <span>Agent Workforce</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateToTab?.('health')}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 transition-colors flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Activity className="w-3 h-3 text-teal-400" />
+              <span>Diagnostics</span>
+            </button>
           </div>
         </div>
 
-        {/* COMPLETED */}
-        <div
-          onClick={() => onNavigateToTab?.('workflows')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Completed</span>
-            <span className="status-dot-completed" />
+        {/* Reset Actions */}
+        <div className="flex items-center space-x-2">
+          {onResetDemoData && (
+            <button
+              onClick={onResetDemoData}
+              className="px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-white/70 hover:text-white border border-white/10 text-xs font-mono transition-colors cursor-pointer"
+              title="Reset state to baseline seed data"
+            >
+              RESET DEMO
+            </button>
+          )}
+
+          {onResetAndRunDemo && (
+            <button
+              onClick={() => onResetAndRunDemo()}
+              disabled={isExecuting}
+              className="px-3 py-1 rounded-lg bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-amber-200 border border-amber-500/30 text-xs font-semibold font-mono transition-all flex items-center space-x-1 cursor-pointer"
+              title="Reset state and automatically trigger live simulation workflow"
+            >
+              <Sparkles className="w-3 h-3 text-[#FFB000]" />
+              <span>RESET &amp; RUN</span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 2. MAJOR SECTION: WHAT NEEDS YOUR ATTENTION? */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <span className="w-2 h-2 rounded-full bg-[#FFB000]" />
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              What Needs Your Attention?
+            </h2>
           </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-white">
-              {workspaceWorkflows.length * 8 + 4}
-            </div>
-            <div className="text-[11px] text-[#22D3A7] font-medium mt-0.5">
-              +8.2% <span className="text-white/40 font-normal">Workspace</span>
-            </div>
-          </div>
+          <button
+            onClick={() => onNavigateToTab?.('approvals')}
+            className="text-xs text-[#FFB000] hover:underline flex items-center space-x-1 cursor-pointer"
+          >
+            <span>View all approvals queue</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* PENDING APPROVAL */}
-        <div
-          onClick={() => onNavigateToTab?.('approvals')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-amber-500/25 hover:border-amber-500/40 transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label text-amber-300">Pending Gate</span>
-            <span className="status-dot-pending" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-[#FFB000]">
-              {pendingCasesCount}
-            </div>
-            <div className="text-[11px] text-[#FFB000] font-medium mt-0.5">
-              Requires attention
-            </div>
-          </div>
-        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Attention Card 1: Refund Approval */}
+          <div className="p-5 rounded-2xl bg-[#101216] border border-amber-500/30 flex flex-col justify-between space-y-4 relative">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                  Refund Approval
+                </span>
+                <span className="font-mono text-xs font-bold text-white">CS-2041</span>
+              </div>
 
-        {/* FAILED */}
-        <div
-          onClick={() => onNavigateToTab?.('activity')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Failed</span>
-            <span className="status-dot-paused" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-white">0</div>
-            <div className="text-[11px] text-white/40 mt-0.5">Healthy &amp; Clean</div>
-          </div>
-        </div>
+              <h3 className="text-sm font-bold text-white">
+                Duplicate charge — $249.00
+              </h3>
+              <p className="text-xs text-white/60">
+                Customer Elena Rostova detected with 2 duplicate transactions within 84 seconds.
+              </p>
 
-        {/* AVG RUNTIME */}
-        <div
-          onClick={() => onNavigateToTab?.('analytics')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Avg Runtime</span>
-            <Clock className="w-3.5 h-3.5 text-white/40" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-white">
-              {mainWorkflow.avgDurationSeconds}s
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/50">OPERON recommends:</span>
+                  <strong className="text-[#22D3A7] font-semibold">Approve</strong>
+                </div>
+                <div className="text-[11px] text-white/70 space-y-1">
+                  <div className="flex items-center space-x-1.5">
+                    <Check className="w-3.5 h-3.5 text-[#22D3A7]" />
+                    <span>Duplicate transaction confirmed</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <Check className="w-3.5 h-3.5 text-[#22D3A7]" />
+                    <span>Risk assessed as low (18/100)</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="text-[11px] text-[#22D3A7] font-medium mt-0.5">
-              -8.4% <span className="text-white/40 font-normal">faster</span>
-            </div>
-          </div>
-        </div>
 
-        {/* SUCCESS RATE */}
-        <div
-          onClick={() => onNavigateToTab?.('analytics')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Success Rate</span>
-            <TrendingUp className="w-3.5 h-3.5 text-[#22D3A7]" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-[#22D3A7]">
-              {mainWorkflow.automationRate}%
-            </div>
-            <div className="text-[11px] text-[#22D3A7] font-medium mt-0.5">
-              +2.1% <span className="text-white/40 font-normal">pass</span>
+            <div className="flex items-center space-x-2 pt-2 border-t border-white/[0.06]">
+              <button
+                onClick={() => {
+                  if (priorityCase && onOpenReplay) {
+                    onOpenReplay(priorityCase);
+                  } else {
+                    onNavigateToTab?.('approvals');
+                  }
+                }}
+                className="btn-primary flex-1 text-xs h-8 justify-center"
+              >
+                Review Decision
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* ACTIVE AGENTS */}
-        <div
-          onClick={() => onNavigateToTab?.('agents')}
-          className="p-4 rounded-[18px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] transition-all cursor-pointer space-y-2 flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="meta-label">Active Agents</span>
-            <Bot className="w-3.5 h-3.5 text-white/40" />
-          </div>
-          <div>
-            <div className="text-2xl font-bold font-mono text-white">
-              {activeAgentsCount}
+          {/* Attention Card 2: SLA Approaching */}
+          <div className="p-5 rounded-2xl bg-[#101216] border border-white/[0.08] flex flex-col justify-between space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                  SLA Approaching
+                </span>
+                <span className="font-mono text-xs font-bold text-white">CS-2037</span>
+              </div>
+
+              <h3 className="text-sm font-bold text-white">
+                VIP Tier Dispute — $129.00
+              </h3>
+              <p className="text-xs text-white/60">
+                David Vance requested plan cancellation. Resolution deadline is approaching.
+              </p>
+
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1 text-xs">
+                <div className="flex items-center justify-between text-sky-300">
+                  <span className="flex items-center space-x-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Time remaining:</span>
+                  </span>
+                  <strong className="font-mono">14 minutes</strong>
+                </div>
+                <p className="text-[11px] text-white/50">Requires customer retention review</p>
+              </div>
             </div>
-            <div className="text-[11px] text-[#22D3A7] font-medium mt-0.5">
-              All operational
+
+            <div className="pt-2 border-t border-white/[0.06]">
+              <button
+                onClick={() => onNavigateToTab?.('cases')}
+                className="btn-secondary w-full text-xs h-8 justify-center"
+              >
+                Open Case
+              </button>
+            </div>
+          </div>
+
+          {/* Attention Card 3: Agent Sentinel Invariant */}
+          <div className="p-5 rounded-2xl bg-[#101216] border border-white/[0.08] flex flex-col justify-between space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/25">
+                  Agent Health
+                </span>
+                <span className="font-mono text-xs font-bold text-[#22D3A7]">100% Stable</span>
+              </div>
+
+              <h3 className="text-sm font-bold text-white">
+                Fraud &amp; Anomaly Sentinel
+              </h3>
+              <p className="text-xs text-white/60">
+                All 8 specialized agents are actively processing events within latency targets (32ms avg).
+              </p>
+
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/50">Release Guardian:</span>
+                  <strong className="text-[#22D3A7]">Hard Gate Active</strong>
+                </div>
+                <p className="text-[11px] text-white/50">Zero unvetted database mutations allowed</p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06]">
+              <button
+                onClick={() => onNavigateToTab?.('agents')}
+                className="btn-secondary w-full text-xs h-8 justify-center"
+              >
+                Inspect Workforce
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. RECENT WORKFLOWS QUICK TRIGGER WIDGET */}
+      {/* 3. LIVE OPERATIONS: "OPERON IS WORKING" */}
+      <section className="p-6 rounded-2xl bg-[#101216] border border-white/[0.08] space-y-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+          <div className="flex items-center space-x-2.5">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22D3A7] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#22D3A7]" />
+            </span>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              OPERON Is Working
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-white/40">Live Real-time Activity</span>
+        </div>
+
+        {/* Natural Language Activity Stream */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
+          {[
+            { time: '09:42', title: 'Refund request received', desc: 'Customer payload parsed and validated', icon: '✓', status: 'completed' },
+            { time: '09:42', title: 'Request understood', desc: 'Duplicate charge intent classified', icon: '✓', status: 'completed' },
+            { time: '09:42', title: 'Customer history checked', desc: '24m tenure confirmed, 0 prior refunds', icon: '✓', status: 'completed' },
+            { time: '09:42', title: 'Risk assessed as low', desc: 'Fraud Sentinel score: 18/100', icon: '✓', status: 'completed' },
+            { time: '09:42', title: 'Policy checked', desc: 'Amount $249 > $100 auto-cap', icon: '●', status: 'active' },
+            { time: '09:43', title: 'Waiting for your decision', desc: 'Ready for human sign-off', icon: '○', status: 'waiting' },
+          ].map((item, idx) => (
+            <div
+              key={idx}
+              className={`p-3.5 rounded-xl border text-xs space-y-1.5 transition-all ${
+                item.status === 'waiting'
+                  ? 'bg-amber-500/10 border-amber-500/30'
+                  : item.status === 'active'
+                  ? 'bg-white/[0.05] border-[#FFB000]/40'
+                  : 'bg-white/[0.02] border-white/[0.06]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] text-white/40">{item.time}</span>
+                <span
+                  className={`font-mono font-bold text-xs ${
+                    item.status === 'waiting'
+                      ? 'text-[#FFB000]'
+                      : item.status === 'active'
+                      ? 'text-amber-300'
+                      : 'text-[#22D3A7]'
+                  }`}
+                >
+                  {item.icon}
+                </span>
+              </div>
+              <div className="font-semibold text-white leading-tight">{item.title}</div>
+              <p className="text-[11px] text-white/50 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. BUSINESS IMPACT: "HOW OPERON IS HELPING" */}
+      <section className="p-6 rounded-2xl bg-[#101216] border border-white/[0.08] space-y-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              How OPERON Is Helping
+            </h2>
+            <p className="text-xs text-white/50">
+              Autonomous operations velocity and verified human control metrics.
+            </p>
+          </div>
+          <span className="text-[10px] font-mono text-white/40 px-2 py-0.5 rounded bg-white/[0.05]">
+            Last 30 Days
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="text-[10px] font-mono text-white/40 uppercase">Processed</div>
+            <div className="text-2xl font-bold font-mono text-white">1,284</div>
+            <div className="text-[11px] text-[#22D3A7]">Cases handled</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="text-[10px] font-mono text-white/40 uppercase">Automated</div>
+            <div className="text-2xl font-bold font-mono text-[#22D3A7]">91.4%</div>
+            <div className="text-[11px] text-white/50">Zero human touch</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="text-[10px] font-mono text-white/40 uppercase">Human Review</div>
+            <div className="text-2xl font-bold font-mono text-[#FFB000]">8.6%</div>
+            <div className="text-[11px] text-white/50">High-value &amp; edge cases</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="text-[10px] font-mono text-white/40 uppercase">Verified</div>
+            <div className="text-2xl font-bold font-mono text-[#22D3A7]">99.8%</div>
+            <div className="text-[11px] text-white/50">Post-execution pass</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+            <div className="text-[10px] font-mono text-white/40 uppercase">Avg Resolution</div>
+            <div className="text-2xl font-bold font-mono text-white">42s</div>
+            <div className="text-[11px] text-[#22D3A7]">Down from 8m 40s</div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. VISUAL MULTI-AGENT DECISION FABRIC */}
+      <DecisionFabricVisualizer
+        currentCase={priorityCase}
+        policyConfig={policyConfig}
+        onApproveCase={onApprove}
+        onRejectCase={onReject}
+      />
+
+      {/* 6. RECENT WORKFLOWS QUICK CONSOLE */}
       <RecentWorkflowsWidget
         workflows={workflows}
         auditLogs={auditLogs}
@@ -443,301 +574,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         lastExecutedWorkflowId={lastExecutedWorkflowId}
         onSelectWorkflow={onSelectWorkflow}
       />
-
-      {/* 4. WORKFLOW CONSOLE (Data-Dense Table / List) */}
-      <section className="p-6 rounded-[20px] bg-white/[0.04] border border-white/[0.08] space-y-4">
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-          <div>
-            <div className="flex items-center space-x-2.5">
-              <h2 className="section-title">Workflow Console</h2>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-white/[0.08] text-white/70">
-                {workspaceWorkflows.length} in {activeWorkspace.toUpperCase()}
-              </span>
-            </div>
-            <p className="text-xs text-white/50 mt-1">
-              Active pipelines, status indicators, agent counts, and one-click execution controls.
-            </p>
-          </div>
-
-          <button
-            onClick={() => onNavigateToTab?.('workflows')}
-            className="text-xs font-semibold text-[#FFB000] hover:text-[#FFC033] flex items-center space-x-1 cursor-pointer transition-colors"
-          >
-            <span>View All Workflows</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Enterprise Data Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-white/[0.06] text-white/40 font-mono text-[10px] uppercase tracking-wider">
-                <th className="py-2.5 px-3 font-semibold">Workflow</th>
-                <th className="py-2.5 px-3 font-semibold">Status</th>
-                <th className="py-2.5 px-3 font-semibold">Agents</th>
-                <th className="py-2.5 px-3 font-semibold">Total Runs</th>
-                <th className="py-2.5 px-3 font-semibold">Automation</th>
-                <th className="py-2.5 px-3 font-semibold">Runtime</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.04] font-sans">
-              {workspaceWorkflows.map((wf) => {
-                const isThisExecuting = isExecuting && executingWorkflowId === wf.id;
-                return (
-                  <tr
-                    key={wf.id}
-                    className="hover:bg-white/[0.03] transition-colors group cursor-pointer"
-                    onClick={() => onSelectWorkflow?.(wf)}
-                  >
-                    {/* Workflow Name & Workspace */}
-                    <td className="py-3.5 px-3">
-                      <div className="font-semibold text-white group-hover:text-[#FFB000] transition-colors">
-                        {wf.name}
-                      </div>
-                      <div className="text-[11px] text-white/40 line-clamp-1 max-w-sm">
-                        {wf.description}
-                      </div>
-                    </td>
-
-                    {/* Status */}
-                    <td className="py-3.5 px-3">
-                      <div className="flex items-center space-x-1.5">
-                        <StatusBadge
-                          status={isThisExecuting ? 'running' : wf.status}
-                          size="xs"
-                        />
-                      </div>
-                    </td>
-
-                    {/* Agents */}
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-white/70">
-                      {wf.pipeline.length} steps
-                    </td>
-
-                    {/* Total Runs */}
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-white/70">
-                      {wf.totalRuns}
-                    </td>
-
-                    {/* Automation Rate */}
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-[#22D3A7] font-semibold">
-                      {wf.automationRate}%
-                    </td>
-
-                    {/* Runtime */}
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-white/60">
-                      {wf.avgDurationSeconds}s
-                    </td>
-
-                    {/* Action Button */}
-                    <td className="py-3.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => onTriggerRun(wf.id)}
-                        disabled={isExecuting}
-                        className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                          isThisExecuting
-                            ? 'bg-[#FFB000] text-[#08090D]'
-                            : 'bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/[0.10]'
-                        }`}
-                      >
-                        {isThisExecuting ? (
-                          <>
-                            <Sparkles className="w-3 h-3 animate-spin" />
-                            <span>Running...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3 h-3 fill-current text-white/70" />
-                            <span>Trigger</span>
-                          </>
-                        )}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 5. VISUAL AI DECISION FABRIC & REASONING FLOW */}
-      <DecisionFabricVisualizer
-        currentCase={workspaceCases[0] || cases[0]}
-        policyConfig={policyConfig}
-        onApproveCase={onApprove}
-        onRejectCase={onReject}
-      />
-
-      {/* 6. APPROVAL STATUS & AUDIT TIMELINE SPLIT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Case Status Distribution (5 cols) */}
-        <div className="lg:col-span-5 p-6 rounded-[20px] bg-white/[0.04] border border-white/[0.08] space-y-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-            <div className="flex items-center space-x-2">
-              <PieChartIcon className="w-4 h-4 text-[#FFB000]" />
-              <h3 className="card-title">Case Status Distribution</h3>
-            </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.08] text-white/60 uppercase">
-              {activeWorkspace}
-            </span>
-          </div>
-
-          {/* Doughnut Chart Canvas */}
-          <div className="relative h-48 w-full flex items-center justify-center my-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={caseStatusData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={52}
-                  outerRadius={74}
-                  paddingAngle={3}
-                  dataKey="value"
-                  stroke="none"
-                >
-                  {caseStatusData.map((entry, index) => (
-                    <Cell key={`status-cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#101217',
-                    borderColor: 'rgba(255,255,255,0.12)',
-                    borderRadius: '12px',
-                    fontSize: '11px',
-                    color: '#F5F5F7',
-                  }}
-                  formatter={(value: number) => [`${value} case(s)`, 'Count']}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-2xl font-bold text-white font-mono leading-none">
-                {workspaceCases.length}
-              </span>
-              <span className="text-[9px] font-mono text-white/40 uppercase tracking-wider mt-0.5">
-                Total Cases
-              </span>
-            </div>
-          </div>
-
-          {/* 3 Metric Pills */}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.06] font-mono text-xs">
-            <div className="p-2 rounded-xl bg-white/[0.02] border border-amber-500/20 text-center">
-              <div className="text-[10px] text-white/50 font-sans">Pending</div>
-              <div className="text-base font-bold text-[#FFB000]">{wsPendingCount}</div>
-            </div>
-            <div className="p-2 rounded-xl bg-white/[0.02] border border-emerald-500/20 text-center">
-              <div className="text-[10px] text-white/50 font-sans">Approved</div>
-              <div className="text-base font-bold text-[#22D3A7]">{wsApprovedCount}</div>
-            </div>
-            <div className="p-2 rounded-xl bg-white/[0.02] border border-rose-500/20 text-center">
-              <div className="text-[10px] text-white/50 font-sans">Rejected</div>
-              <div className="text-base font-bold text-[#FF5C6C]">{wsRejectedCount}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Operational Summary & Human Gate Queue (7 cols) */}
-        <div className="lg:col-span-7 p-6 rounded-[20px] bg-white/[0.04] border border-white/[0.08] space-y-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-            <div className="flex items-center space-x-2">
-              <ShieldCheck className="w-4 h-4 text-[#22D3A7]" />
-              <h3 className="card-title">Governance &amp; Human Approval Gate</h3>
-            </div>
-            <div className="flex items-center space-x-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#22D3A7]" />
-              <span className="text-[10px] font-mono text-white/60">Policy Active</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-1">
-            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
-              <div className="meta-label">Safeguard Limit</div>
-              <div className="text-sm font-semibold text-[#FFB000]">
-                ${policyConfig.autoRefundLimit}.00 Auto-Threshold
-              </div>
-              <p className="text-[11px] text-white/50 leading-relaxed font-sans">
-                Mutations exceeding threshold automatically route to human sign-off.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
-              <div className="meta-label">Active Agents</div>
-              <div className="text-sm font-semibold text-[#22D3A7]">
-                {activeAgentsCount} Specialized Agents
-              </div>
-              <p className="text-[11px] text-white/50 leading-relaxed font-sans">
-                Intent Analyst, Memory, Fraud Sentinel, Planner, Policy, Executor.
-              </p>
-            </div>
-          </div>
-
-          {/* Pending Approval Banner Card */}
-          <div className="p-3.5 rounded-xl bg-amber-500/[0.08] border border-amber-500/25 flex items-center justify-between gap-3">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 rounded-lg bg-amber-500/20 text-[#FFB000]">
-                <Shield className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-white">
-                  {wsPendingCount} Pending Human Approval Case(s)
-                </div>
-                <div className="text-[11px] text-white/50">
-                  Review authorization queue for {activeWorkspace.toUpperCase()} operations
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={onViewAllCases}
-              className="btn-primary text-xs h-8 px-3"
-            >
-              Review Now
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 7. RECENT AUDIT LOG TIMELINE */}
-      <section className="p-6 rounded-[20px] bg-white/[0.04] border border-white/[0.08] space-y-3">
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-          <div className="flex items-center space-x-2">
-            <Activity className="w-4 h-4 text-white/60" />
-            <h3 className="card-title">Recent Immutable Audit Trail</h3>
-          </div>
-          <button
-            onClick={() => onNavigateToTab?.('activity')}
-            className="text-xs font-semibold text-[#FFB000] hover:text-[#FFC033] flex items-center space-x-1 cursor-pointer transition-colors"
-          >
-            <span>View Full Audit Log</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-          {filteredLogs.slice(0, 3).map((log) => (
-            <div
-              key={log.id}
-              className="p-3.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] transition-all space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <StatusBadge
-                  status={log.status === 'success' ? 'completed' : log.status === 'warning' ? 'pending' : 'failed'}
-                  size="xs"
-                />
-                <span className="font-mono text-[10px] text-white/40">{log.timestamp}</span>
-              </div>
-              <p className="text-xs font-semibold text-white">{log.event}</p>
-              <p className="text-[11px] text-white/50 font-mono line-clamp-1">{log.details}</p>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 };

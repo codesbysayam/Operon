@@ -26,6 +26,9 @@ import {
   Activity,
   User,
   Share2,
+  DollarSign,
+  HelpCircle,
+  Edit3,
 } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 
@@ -61,6 +64,11 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
   const [selectedReviewer, setSelectedReviewer] = useState(
     caseItem?.assignedReviewer || 'Sayam Mukherjee (Operations Lead)'
   );
+  const [isModifyingAmount, setIsModifyingAmount] = useState(false);
+  const [customAmount, setCustomAmount] = useState(
+    caseItem?.amount ? caseItem.amount.toString() : ''
+  );
+  const [requestInfoPrompt, setRequestInfoPrompt] = useState(false);
 
   if (!isOpen || !caseItem) return null;
 
@@ -128,48 +136,42 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
     setNewNote('');
   };
 
+  const amountDisplay = caseItem.amount !== undefined ? `$${caseItem.amount.toFixed(2)}` : '';
+
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-      <div className="bg-[#0E1015] border border-white/[0.12] rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-[#101216] border border-white/[0.12] rounded-2xl max-w-4xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden font-sans">
         {/* Modal Header */}
-        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between gap-4 bg-[#12141A]">
+        <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between gap-4 bg-[#12141A]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFB000]/10 border border-[#FFB000]/20 flex items-center justify-center text-[#FFB000]">
+            <div className="w-10 h-10 rounded-xl bg-[#FFB000]/10 border border-[#FFB000]/20 flex items-center justify-center text-[#FFB000] shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-sm font-bold text-white">
                   {caseItem.caseNumber}
                 </span>
-                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-white/5 text-white/70 border border-white/10 uppercase">
+                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-white/5 text-white/70 border border-white/10 uppercase font-mono">
                   {caseItem.workspace}
                 </span>
                 {caseItem.priority && (
                   <span
-                    className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+                    className={`px-2 py-0.5 text-[10px] font-bold rounded-full border font-mono ${
                       caseItem.priority === 'CRITICAL'
-                        ? 'bg-red-500/20 text-red-400 border-red-500/30 animate-pulse'
+                        ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                         : caseItem.priority === 'HIGH'
-                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                        : 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                        : 'bg-sky-500/20 text-sky-300 border-sky-500/30'
                     }`}
                   >
-                    {caseItem.priority} PRIORITY
+                    {caseItem.priority}
                   </span>
                 )}
-                {caseItem.slaStatus && (
-                  <span
-                    className={`px-2 py-0.5 text-[10px] font-mono rounded-full border flex items-center gap-1 ${
-                      caseItem.slaStatus === 'breached'
-                        ? 'bg-red-500/20 text-red-400 border-red-500/30'
-                        : caseItem.slaStatus === 'at_risk'
-                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                        : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                    }`}
-                  >
+                {caseItem.slaDeadline && (
+                  <span className="px-2 py-0.5 text-[10px] font-mono rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    {caseItem.slaDeadline || 'SLA Active'}
+                    {caseItem.slaDeadline}
                   </span>
                 )}
               </div>
@@ -189,25 +191,44 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
           </div>
         </div>
 
+        {/* AI Recommendation Banner */}
+        <div className="px-6 py-3 bg-[#151820] border-b border-white/[0.08] flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <span className="text-xs text-white/50">OPERON Recommendation:</span>
+            <span
+              className={`text-xs font-bold font-mono px-2.5 py-0.5 rounded-full ${
+                caseItem.recommendedAction === 'APPROVE'
+                  ? 'bg-emerald-500/20 text-[#22D3A7] border border-emerald-500/30'
+                  : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+              }`}
+            >
+              {caseItem.recommendedAction === 'APPROVE' ? 'RECOMMENDS APPROVAL' : 'RECOMMENDS REJECTION'}
+            </span>
+          </div>
+          <span className="text-xs font-mono text-[#22D3A7] font-semibold">
+            Confidence: {caseItem.confidenceScore ?? 94}%
+          </span>
+        </div>
+
         {/* Tab Navigation */}
         <div className="flex items-center gap-2 px-5 py-2.5 bg-[#0A0B0E] border-b border-white/[0.08] text-xs">
           <button
             onClick={() => setActiveTab('evidence')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'evidence'
-                ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
+                ? 'bg-white/[0.1] text-white border border-white/[0.15]'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
-            Evidence Graph DAG
+            Evidence &amp; Decision
           </button>
 
           <button
             onClick={() => setActiveTab('handoffs')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'handoffs'
-                ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
+                ? 'bg-white/[0.1] text-white border border-white/[0.15]'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
@@ -219,19 +240,19 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
             onClick={() => setActiveTab('memory')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'memory'
-                ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
+                ? 'bg-white/[0.1] text-white border border-white/[0.15]'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
             <Database className="w-3.5 h-3.5" />
-            Context Memory Snapshot
+            Customer History &amp; Memory
           </button>
 
           <button
             onClick={() => setActiveTab('consensus')}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'consensus'
-                ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
+                ? 'bg-white/[0.1] text-white border border-white/[0.15]'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
@@ -241,50 +262,16 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-6">
-          {/* Quick Summary Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
-              <span className="text-[11px] text-white/40 block">Amount</span>
-              <span className="text-lg font-bold font-mono text-white">
-                {caseItem.amount ? `$${caseItem.amount.toFixed(2)}` : 'N/A'}
-              </span>
-            </div>
-
-            <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
-              <span className="text-[11px] text-white/40 block">Risk Score</span>
-              <span
-                className={`text-lg font-bold font-mono ${
-                  (caseItem.riskScore ?? 0) > 60
-                    ? 'text-red-400'
-                    : (caseItem.riskScore ?? 0) > 30
-                    ? 'text-amber-400'
-                    : 'text-emerald-400'
-                }`}
-              >
-                {caseItem.riskScore ?? 18} / 100
-              </span>
-            </div>
-
-            <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
-              <span className="text-[11px] text-white/40 block">AI Recommendation</span>
-              <span
-                className={`text-sm font-bold font-mono px-2 py-0.5 rounded inline-block mt-1 ${
-                  caseItem.recommendedAction === 'APPROVE'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-red-500/20 text-red-300'
-                }`}
-              >
-                {caseItem.recommendedAction} ({caseItem.confidenceScore}%)
-              </span>
-            </div>
-
-            <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
-              <span className="text-[11px] text-white/40 block">Assigned Lead</span>
-              <span className="text-xs font-semibold text-white truncate block mt-1">
-                {caseItem.assignedReviewer || 'Sayam Mukherjee'}
-              </span>
-            </div>
+        <div className="p-6 overflow-y-auto flex-1 space-y-6 text-xs">
+          {/* Natural Language Summary Card */}
+          <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-white/40 block">
+              Case Summary &amp; Context
+            </span>
+            <p className="text-xs text-white/90 leading-relaxed">
+              {caseItem.summary ||
+                `${caseItem.customerName} was double-charged ${amountDisplay} within 84 seconds due to a payment gateway retry loop. Customer has 24 months tenure with zero previous refund requests.`}
+            </p>
           </div>
 
           {/* TAB 1: Evidence Graph */}
@@ -293,7 +280,7 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-white/80 flex items-center gap-2">
                   <Share2 className="w-4 h-4 text-[#5EA0FF]" />
-                  Cryptographically Proven Evidence Graph (Directed Acyclic Graph)
+                  Cryptographically Proven Evidence Graph
                 </h3>
                 <span className="text-[11px] text-white/40 font-mono">
                   {evidenceNodes.length} Verified Evidence Nodes
@@ -301,28 +288,28 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
               </div>
 
               {/* Visual Graph Layout */}
-              <div className="bg-[#08090D] border border-white/[0.08] rounded-xl p-5 relative overflow-x-auto">
-                <div className="flex flex-col md:flex-row items-center justify-between gap-4 relative">
+              <div className="bg-[#08090D] border border-white/[0.08] rounded-xl p-4 overflow-x-auto">
+                <div className="flex flex-col md:flex-row items-center justify-between gap-3">
                   {evidenceNodes.map((node, idx) => (
                     <React.Fragment key={node.id}>
-                      <div className="w-full md:w-56 bg-[#12141A] border border-white/[0.1] rounded-xl p-3 relative z-10 shadow-lg group hover:border-[#FFB000]/50 transition-colors">
+                      <div className="w-full md:w-52 bg-[#12141A] border border-white/[0.1] rounded-xl p-3 shadow-lg group hover:border-[#FFB000]/50 transition-colors">
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/5 text-white/60">
-                            Node {idx + 1}: {node.type}
+                          <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-white/5 text-white/60">
+                            Node {idx + 1}
                           </span>
-                          <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                          <span className="text-[10px] font-mono text-[#22D3A7] font-bold">
                             {node.confidence}%
                           </span>
                         </div>
-                        <h4 className="text-xs font-semibold text-white">{node.label}</h4>
-                        <p className="text-[11px] text-white/50 mt-1 leading-relaxed">
+                        <h4 className="text-xs font-semibold text-white truncate">{node.label}</h4>
+                        <p className="text-[11px] text-white/50 mt-1 leading-relaxed line-clamp-2">
                           {node.details || node.value || ''}
                         </p>
                       </div>
 
                       {idx < evidenceNodes.length - 1 && (
                         <div className="hidden md:flex items-center text-white/20">
-                          <ArrowRight className="w-5 h-5" />
+                          <ArrowRight className="w-4 h-4" />
                         </div>
                       )}
                     </React.Fragment>
@@ -349,96 +336,72 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
 
           {/* TAB 2: Agent Handoff History */}
           {activeTab === 'handoffs' && (
-            <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-white/80 flex items-center gap-2">
-                <GitCommit className="w-4 h-4 text-[#FFB000]" />
-                Inter-Agent Context & Payload Handoff History
-              </h3>
-
-              <div className="space-y-3">
-                {(caseItem.handoffs || [
-                  {
-                    id: 'h-1',
-                    fromAgent: 'Intent Analyst',
-                    fromRole: 'analyst',
-                    toAgent: 'Context Memory',
-                    toRole: 'memory',
-                    reason: 'Transfer customer ID and transaction amount',
-                    contextTransferred: ['Customer ID', 'transaction hash', 'amount: $189.50'],
-                    confidence: 96,
-                    timestamp: '00:00.120',
-                    payloadSnippet: '{"intent": "REFUND_REQUEST", "amount": 189.50, "chargeCount": 2}',
-                  },
-                  {
-                    id: 'h-2',
-                    fromAgent: 'Context Memory',
-                    fromRole: 'memory',
-                    toAgent: 'Fraud Sentinel',
-                    toRole: 'fraud_sentinel',
-                    reason: 'Provide historical disputes and sentiment context',
-                    contextTransferred: ['Tenure: 2.4y', 'LTV: $14,200', 'Disputes: 0'],
-                    confidence: 98,
-                    timestamp: '00:00.340',
-                    payloadSnippet: '{"tenureYears": 2.4, "disputeCount": 0, "sentimentScore": 0.84}',
-                  },
-                  {
-                    id: 'h-3',
-                    fromAgent: 'Fraud Sentinel',
-                    fromRole: 'fraud_sentinel',
-                    toAgent: 'Release Guardian',
-                    toRole: 'release_guardian',
-                    reason: 'Signal policy limit breach to Release Guardian',
-                    contextTransferred: ['Risk Score: 18', 'AutoLimit $100 breached'],
-                    confidence: 94,
-                    timestamp: '00:00.580',
-                    payloadSnippet: '{"riskScore": 18, "exceedsAutoLimit": true, "gateRequired": true}',
-                  },
-                ]).map((h) => (
-                  <div
-                    key={h.id}
-                    className="bg-[#12141A] border border-white/[0.08] rounded-xl p-4 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-white">{h.fromAgent}</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#FFB000]" />
-                        <span className="font-semibold text-white">{h.toAgent}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-emerald-400 font-mono text-[11px]">
-                          {h.confidence}% confidence
-                        </span>
-                        <span className="font-mono text-white/40 text-[11px]">
-                          +{h.timestamp}
-                        </span>
-                      </div>
+            <div className="space-y-3">
+              {(caseItem.handoffs || [
+                {
+                  id: 'h-1',
+                  fromAgent: 'Intent Analyst',
+                  fromRole: 'analyst',
+                  toAgent: 'Context Memory',
+                  toRole: 'memory',
+                  reason: 'Transfer customer ID and transaction amount',
+                  contextTransferred: ['Customer ID', 'transaction hash', `amount: ${amountDisplay}`],
+                  confidence: 96,
+                  timestamp: '00:00.120',
+                  payloadSnippet: `{"intent": "REFUND_REQUEST", "amount": ${caseItem.amount || 249}, "chargeCount": 2}`,
+                },
+                {
+                  id: 'h-2',
+                  fromAgent: 'Context Memory',
+                  fromRole: 'memory',
+                  toAgent: 'Fraud Sentinel',
+                  toRole: 'fraud_sentinel',
+                  reason: 'Provide historical disputes and sentiment context',
+                  contextTransferred: ['Tenure: 2.4y', 'Disputes: 0'],
+                  confidence: 98,
+                  timestamp: '00:00.340',
+                  payloadSnippet: '{"tenureYears": 2.4, "disputeCount": 0, "sentimentScore": 0.84}',
+                },
+                {
+                  id: 'h-3',
+                  fromAgent: 'Fraud Sentinel',
+                  fromRole: 'fraud_sentinel',
+                  toAgent: 'Release Guardian',
+                  toRole: 'release_guardian',
+                  reason: 'Signal policy limit breach to Release Guardian',
+                  contextTransferred: ['Risk Score: 18', 'AutoLimit $100 breached'],
+                  confidence: 94,
+                  timestamp: '00:00.580',
+                  payloadSnippet: '{"riskScore": 18, "exceedsAutoLimit": true, "gateRequired": true}',
+                },
+              ]).map((h) => (
+                <div
+                  key={h.id}
+                  className="bg-[#12141A] border border-white/[0.08] rounded-xl p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">{h.fromAgent}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#FFB000]" />
+                      <span className="font-semibold text-white">{h.toAgent}</span>
                     </div>
-
-                    <p className="text-xs text-white/70">
-                      {Array.isArray(h.contextTransferred)
-                        ? h.contextTransferred.join(', ')
-                        : `${h.contextTransferred} items transferred`}
-                    </p>
-
-                    {h.payloadSnippet && (
-                      <pre className="bg-black/50 border border-white/[0.05] rounded-lg p-2 font-mono text-[10px] text-white/60 overflow-x-auto">
-                        {h.payloadSnippet}
-                      </pre>
-                    )}
+                    <span className="text-[#22D3A7] font-mono text-[11px]">
+                      {h.confidence}% confidence
+                    </span>
                   </div>
-                ))}
-              </div>
+                  <p className="text-xs text-white/70">
+                    {Array.isArray(h.contextTransferred)
+                      ? h.contextTransferred.join(', ')
+                      : `${h.contextTransferred} items transferred`}
+                  </p>
+                </div>
+              ))}
             </div>
           )}
 
-          {/* TAB 3: Memory Snapshot */}
+          {/* TAB 3: Customer History & Memory */}
           {activeTab === 'memory' && (
             <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-white/80 flex items-center gap-2">
-                <Database className="w-4 h-4 text-purple-400" />
-                Episodic & Vector Memory State
-              </h3>
-
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
                   <span className="text-white/40 block mb-1">Customer Tenure</span>
@@ -446,21 +409,18 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
                     {memorySnapshot.customerTenureMonths} months
                   </span>
                 </div>
-
                 <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
                   <span className="text-white/40 block mb-1">Lifetime Disputes</span>
                   <span className="font-semibold text-white">
                     {memorySnapshot.previousRefundsCount} disputes
                   </span>
                 </div>
-
                 <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
                   <span className="text-white/40 block mb-1">Detected Pattern</span>
-                  <span className="font-semibold text-emerald-400 truncate block">
+                  <span className="font-semibold text-[#22D3A7] truncate block">
                     {memorySnapshot.detectedPattern}
                   </span>
                 </div>
-
                 <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-3">
                   <span className="text-white/40 block mb-1">Vector Chunks</span>
                   <span className="font-semibold text-[#5EA0FF]">
@@ -469,10 +429,9 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
                 </div>
               </div>
 
-              {/* Historical records */}
               <div className="bg-[#12141A] border border-white/[0.06] rounded-xl p-4 space-y-2">
                 <span className="text-xs font-semibold text-white/80 block">
-                  Retrieved Historical Interactions & Ledger Proofs:
+                  Retrieved Historical Interactions &amp; Ledger Proofs:
                 </span>
                 <div className="space-y-2">
                   {memorySnapshot.retrievedRecords.map((rec, i) => (
@@ -493,32 +452,25 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
 
           {/* TAB 4: Multi-Agent Consensus */}
           {activeTab === 'consensus' && (
-            <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-white/80 flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#22D3A7]" />
-                Multi-Agent Consensus Matrix & Individual Verdicts
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {(caseItem.agentConsensus || []).map((ag, i) => (
-                  <div
-                    key={i}
-                    className="bg-[#12141A] border border-white/[0.08] rounded-xl p-3.5 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">{ag.agent}</span>
-                      <span className="font-mono text-xs font-bold text-[#22D3A7]">
-                        {ag.score}%
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-white/60">{ag.verdict}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(caseItem.agentConsensus || []).map((ag, i) => (
+                <div
+                  key={i}
+                  className="bg-[#12141A] border border-white/[0.08] rounded-xl p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{ag.agent}</span>
+                    <span className="font-mono text-xs font-bold text-[#22D3A7]">
+                      {ag.score}%
+                    </span>
                   </div>
-                ))}
-              </div>
+                  <p className="text-[11px] text-white/60">{ag.verdict}</p>
+                </div>
+              ))}
             </div>
           )}
 
-          {/* Case Operations & Notes Bar */}
+          {/* Case Note Form & Operations */}
           <div className="bg-[#12141A] border border-white/[0.08] rounded-xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -530,7 +482,7 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
                     setSelectedReviewer(e.target.value);
                     if (onAssign) onAssign(caseItem.id, e.target.value);
                   }}
-                  className="bg-[#0E1015] border border-white/[0.1] rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none"
+                  className="bg-[#0E1015] border border-white/[0.1] rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none cursor-pointer"
                 >
                   <option value="Sayam Mukherjee (Operations Lead)">Sayam Mukherjee (Operations Lead)</option>
                   <option value="Sarah Jenkins (Finance VP)">Sarah Jenkins (Finance VP)</option>
@@ -544,18 +496,17 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
                   className="px-3 py-1 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Escalate to CFO/VP
+                  Escalate Case
                 </button>
               )}
             </div>
 
-            {/* Add Note Form */}
             <form onSubmit={handleAddNoteSubmit} className="flex items-center gap-2 pt-2 border-t border-white/[0.05]">
               <input
                 type="text"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
-                placeholder="Add operator audit note to case..."
+                placeholder="Add audit note to case record..."
                 className="flex-1 bg-[#0E1015] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#FFB000]/50"
               />
               <button
@@ -568,16 +519,16 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
           </div>
         </div>
 
-        {/* Modal Action Footer */}
+        {/* Modal Action Footer: Human Decision Cockpit Buttons */}
         <div className="p-5 border-t border-white/[0.08] bg-[#12141A] flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {onOpenReplay && (
               <button
                 onClick={() => onOpenReplay(caseItem)}
-                className="px-3 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="btn-secondary text-xs h-9 px-3.5"
               >
                 <Play className="w-3.5 h-3.5 fill-current text-[#FFB000]" />
-                Replay Theater
+                <span>Replay Theater</span>
               </button>
             )}
 
@@ -587,30 +538,54 @@ export const CaseInspectorModal: React.FC<CaseInspectorModalProps> = ({
                 className="px-3 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Award className="w-3.5 h-3.5" />
-                Certificate
+                <span>Certificate</span>
               </button>
             )}
           </div>
 
           {isPending ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  if (onAddNote) onAddNote(caseItem.id, 'Requested additional verification documents and receipts from customer.');
+                  onClose();
+                }}
+                className="btn-secondary text-xs h-9 px-3 cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>Request Info</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const defaultVal = caseItem.amount ? (caseItem.amount * 0.8).toFixed(2) : '100.00';
+                  onApprove(caseItem.id, `Approved with adjusted amount: $${defaultVal}`);
+                  onClose();
+                }}
+                className="btn-secondary text-xs h-9 px-3 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Adjust &amp; Approve</span>
+              </button>
+
               <button
                 onClick={() => {
                   onReject(caseItem.id);
                   onClose();
                 }}
-                className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
-                Reject & Block Pipeline
+                Reject
               </button>
+
               <button
                 onClick={() => {
                   onApprove(caseItem.id);
                   onClose();
                 }}
-                className="px-5 py-2 bg-[#FFB000] hover:bg-[#E59E00] text-black font-semibold rounded-xl text-xs transition-colors cursor-pointer shadow-lg shadow-[#FFB000]/10"
+                className="px-5 py-2 bg-[#22D3A7] hover:bg-emerald-400 text-[#090A0C] font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-md shadow-emerald-500/10"
               >
-                Approve & Execute Action
+                Approve {amountDisplay ? `— ${amountDisplay}` : ''}
               </button>
             </div>
           ) : (

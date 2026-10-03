@@ -10,7 +10,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ analytics }) => {
   return (
     <div
       id="analytics-page"
-      className="flex-1 overflow-y-auto px-6 py-6 text-white space-y-6 select-none font-sans max-w-[1600px] mx-auto w-full"
+      className="flex-1 overflow-y-auto p-4 md:p-6 text-white space-y-6 select-none font-sans max-w-[1600px] mx-auto w-full"
     >
       {/* Header Banner */}
       <div className="p-6 md:p-8 rounded-[24px] bg-white/[0.04] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">

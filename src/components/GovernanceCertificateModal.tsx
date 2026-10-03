@@ -84,18 +84,18 @@ export const GovernanceCertificateModal: React.FC<GovernanceCertificateModalProp
   return (
     <div
       id="governance-certificate-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[#0B0D13] border border-amber-500/40 rounded-[28px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-xs relative"
+        className="w-full max-w-2xl bg-[#0B0D13] border border-amber-500/40 rounded-[28px] shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] text-xs relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Certificate Decorative Border */}
         <div className="absolute inset-0 border-2 border-amber-500/20 rounded-[28px] pointer-events-none m-1" />
 
         {/* Certificate Header */}
-        <div className="p-6 bg-gradient-to-r from-amber-500/10 via-white/[0.02] to-emerald-500/10 border-b border-amber-500/20 flex items-center justify-between">
+        <div className="p-4 sm:p-6 bg-gradient-to-r from-amber-500/10 via-white/[0.02] to-emerald-500/10 border-b border-amber-500/20 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-[#FFB000]">
               <Award className="w-6 h-6" />

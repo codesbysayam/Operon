@@ -42,12 +42,12 @@ export const CreateWorkflowModal: React.FC<CreateWorkflowModalProps> = ({
   return (
     <div
       id="create-workflow-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         id="create-workflow-modal-content"
-        className="w-full max-w-lg bg-[#0E1015] border border-white/[0.1] rounded-[24px] p-6 shadow-2xl space-y-5 relative select-none font-sans"
+        className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[#0E1015] border border-white/[0.1] rounded-[24px] p-4 sm:p-6 shadow-2xl space-y-5 relative select-none font-sans"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

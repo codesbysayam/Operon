@@ -333,7 +333,7 @@ export const INITIAL_APPROVAL_CASES: ApprovalCase[] = [
     id: 'case-2042',
     caseNumber: 'CS-2042',
     customerName: 'Devon Miller',
-    customerEmail: 'devon.miller@acme-inc.io',
+    customerEmail: 'devon.miller@global-cloud.io',
     workspace: 'support',
     title: 'Cancellation request outside 14-day window',
     summary: 'Requesting full refund ($129.00) 22 days after purchase, citing project pivot.',

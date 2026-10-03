@@ -192,6 +192,46 @@ Analyze the customer payload and return a JSON object with this exact structure:
   }
 });
 
+// Real-time Event Receiver / Webhook API Endpoint
+app.post('/api/events', async (req, res) => {
+  try {
+    const { type, payload, workspace = 'support' } = req.body;
+
+    if (!type || typeof type !== 'string') {
+      return res.status(400).json({
+        success: false,
+        error: 'Event "type" string is required in request body (e.g. "Refund Request", "Customer Request", "Invoice Received", "Access Request", "Support Ticket")',
+      });
+    }
+
+    const eventId = `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const event = {
+      id: eventId,
+      type: type.trim(),
+      payload: payload || {},
+      workspace,
+      receivedAt: new Date().toISOString(),
+      status: 'ACCEPTED',
+      matchedWorkflow:
+        type.toLowerCase().includes('refund') ? 'wf-1' :
+        type.toLowerCase().includes('invoice') ? 'wf-2' :
+        type.toLowerCase().includes('access') || type.toLowerCase().includes('hr') ? 'wf-3' : 'wf-4',
+      message: `Event [${type}] received and queued for autonomous pipeline orchestration.`,
+    };
+
+    console.log(`[OPERON API Gateway] Inbound event processed: ${eventId} (${type})`);
+
+    res.json({
+      success: true,
+      eventId: event.id,
+      event,
+    });
+  } catch (err: any) {
+    console.error('OPERON Webhook API Error:', err);
+    res.status(500).json({ success: false, error: 'Internal server error processing event' });
+  }
+});
+
 // Serve Frontend in Development via Vite Middleware or Static Dist in Production
 const distPath = path.join(process.cwd(), 'dist');
 

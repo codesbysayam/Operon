@@ -1,6 +1,8 @@
 export type WorkspaceType = 'support' | 'finance' | 'hr' | 'operations';
 
-export type ExecutionMode = 'demo' | 'sandbox' | 'live';
+export type ExecutionMode = 'demo' | 'dry_run' | 'sandbox' | 'live';
+
+export type DemoRole = 'viewer' | 'operator' | 'manager' | 'admin';
 
 export type WorkflowStatus = 'active' | 'paused' | 'running' | 'completed' | 'failed' | 'needs_approval';
 
@@ -18,7 +20,7 @@ export type CaseStatus =
 
 export type CasePriority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-export type SlaStatus = 'on_track' | 'at_risk' | 'breached';
+export type SlaStatus = 'on_track' | 'at_risk' | 'escalation' | 'breached';
 
 export type AgentRole =
   | 'analyst'
@@ -29,6 +31,22 @@ export type AgentRole =
   | 'memory'
   | 'release_guardian'
   | 'fraud_sentinel';
+
+export interface CaseComment {
+  id: string;
+  author: string;
+  role: string;
+  content: string;
+  timestamp: string;
+  isInternal: boolean;
+}
+
+export interface CaseFeedback {
+  rating: 'Correct' | 'Too slow' | 'Incorrect' | 'Needs improvement';
+  comment?: string;
+  recordedAt: string;
+  reviewer: string;
+}
 
 export interface AgentInfo {
   id: string;
@@ -43,6 +61,8 @@ export interface AgentInfo {
   avgLatencyMs?: number;
   failureRate?: number;
   mission?: string;
+  safetyInvariant?: string;
+  domain?: string;
   recentDecisions?: string[];
   tasksPerMin?: number;
   currentLoad?: number;
@@ -159,12 +179,13 @@ export interface ApprovalCase {
   workspace: WorkspaceType;
   title: string;
   summary: string;
+  description?: string;
   amount?: number;
   type: 'REFUND_REQUEST' | 'POLICY_EXCEPTION' | 'INVOICE_APPROVAL' | 'ACCESS_GRANT' | 'ESCALATION';
   confidenceScore: number;
   recommendedAction: 'APPROVE' | 'REJECT' | 'ESCALATE_TO_SENIOR';
   reasoning: string[];
-  status: 'pending' | 'approved' | 'rejected' | 'modified';
+  status: CaseStatus;
   timestamp: string;
   pipelineSteps: PipelineStep[];
   riskScore?: number;
@@ -172,6 +193,7 @@ export interface ApprovalCase {
   agentConsensus?: { agent: string; score: number; verdict: string; recommendation?: 'APPROVE' | 'REJECT' | 'HUMAN REVIEW' }[];
   
   // Advanced Case Fields
+  tags?: string[];
   source?: 'Email Inbound' | 'Webhook' | 'Zendesk' | 'Stripe Gateway' | 'Okta API' | 'SAP ERP' | 'Manual Dispatch';
   priority?: CasePriority;
   priorityBreakdown?: PriorityBreakdown;
@@ -180,11 +202,23 @@ export interface ApprovalCase {
   workflowId?: string;
   slaStatus?: SlaStatus;
   slaRemainingSeconds?: number;
+  slaMinutes?: number;
   slaDeadline?: string;
   createdAtTime?: string;
   lastActivityTime?: string;
   humanDecisionsCount?: number;
   agentsInvolvedCount?: number;
+  
+  // Assignment & Comments
+  assignedUser?: string;
+  assignedTeam?: string;
+  comments?: CaseComment[];
+  feedback?: CaseFeedback;
+  closedAt?: string;
+  closeReason?: string;
+  reopenReason?: string;
+  overrideReason?: string;
+  isHumanOverride?: boolean;
   
   // Deep Command View Relations
   handoffs?: AgentHandoffEvent[];
@@ -194,6 +228,12 @@ export interface ApprovalCase {
   escalationLevel?: 'Level 1' | 'Senior Reviewer' | 'Operations Manager';
   escalationTimeRemaining?: string;
   assignedReviewer?: string;
+  category?: string;
+  createdAt?: string;
+  decidedAt?: string;
+  decisionReason?: string;
+  isOverride?: boolean;
+  slaRemainingMinutes?: number;
 }
 
 export interface WorkflowDefinition {
@@ -215,6 +255,98 @@ export interface WorkflowDefinition {
   lastRunTime?: string;
   driftDetected?: boolean;
   driftReason?: string;
+  validationReport?: WorkflowValidationReport;
+  savedAsTemplate?: boolean;
+}
+
+export interface WorkflowValidationReport {
+  isValid: boolean;
+  errors: string[];
+  warnings: string[];
+  checks: { name: string; passed: boolean; details?: string }[];
+  validatedAt: string;
+}
+
+export interface ScheduledWorkflow {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  cronSchedule: string;
+  humanSchedule: string;
+  nextRun: string;
+  status: 'ACTIVE' | 'PAUSED';
+  lastRun?: string;
+  workspace: WorkspaceType;
+}
+
+export interface PolicyTestCase {
+  id: string;
+  name: string;
+  amount: number;
+  riskScore: number;
+  customerTier: string;
+  transactionType: string;
+  expectedVerdict: 'AUTO_APPROVE' | 'HUMAN_REVIEW' | 'MANAGER_APPROVAL' | 'REJECT';
+  actualVerdict?: 'AUTO_APPROVE' | 'HUMAN_REVIEW' | 'MANAGER_APPROVAL' | 'REJECT';
+  passed?: boolean;
+  description: string;
+}
+
+export interface AgentTestExecution {
+  id: string;
+  agentId: string;
+  agentName: string;
+  inputPayload: string;
+  output: string;
+  confidenceScore: number;
+  latencyMs: number;
+  status: 'success' | 'error';
+  timestamp: string;
+}
+
+export interface SkillTestExecution {
+  id: string;
+  skillId: string;
+  skillName: string;
+  inputJson: string;
+  outputJson: string;
+  isValidSchema: boolean;
+  latencyMs: number;
+  status: 'success' | 'error';
+  timestamp: string;
+}
+
+export interface SystemCheckItem {
+  id: string;
+  name: string;
+  category: 'CORE' | 'AGENTS' | 'STORAGE' | 'POLICIES' | 'INTEGRATIONS';
+  status: 'ONLINE' | 'DEGRADED' | 'OFFLINE' | 'NOT CONFIGURED';
+  latencyMs: number;
+  details: string;
+  endpoint?: string;
+}
+
+export interface DataIntegrityItem {
+  category: 'Cases' | 'Workflows' | 'Agents' | 'Skills' | 'Policies' | 'Audit';
+  totalChecked: number;
+  validCount: number;
+  warningCount: number;
+  errorCount: number;
+  issues: string[];
+}
+
+export interface EventSimulatorPayload {
+  id: string;
+  eventType: 'Customer Request' | 'Refund Request' | 'Invoice Received' | 'Support Ticket' | 'Employee Access Request' | 'Custom Event';
+  title: string;
+  customerName: string;
+  customerEmail: string;
+  amount?: number;
+  workspace: WorkspaceType;
+  rawJson: string;
+  timestamp: string;
+  workflowId?: string;
+  status: 'PENDING' | 'INJECTED' | 'PROCESSED' | 'FAILED';
 }
 
 export interface WorkflowTemplate {

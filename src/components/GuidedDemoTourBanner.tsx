@@ -80,22 +80,27 @@ export const GuidedDemoTourBanner: React.FC<GuidedDemoTourBannerProps> = ({
 
   const handleCert = (item?: ApprovalCase | null) => {
     if (onOpenCertificate) {
-      onOpenCertificate(item || undefined);
+      onOpenCertificate(item || currentCase || undefined);
     }
   };
 
   const handleStartAutoPlay = async () => {
-    setIsAutoPlaying(true);
-    setActiveStep(1);
+    try {
+      setIsAutoPlaying(true);
+      setActiveStep(1);
 
-    // Step 1: Trigger Scenario B ($249 duplicate charge)
-    handleScenario('B');
-    setActiveStep(2);
+      // Step 1: Trigger Scenario B ($249 duplicate charge)
+      handleScenario('B');
+      setActiveStep(2);
 
-    // Wait 2 seconds for pipeline evaluation
-    await new Promise((r) => setTimeout(r, 2200));
-    setActiveStep(3);
-    setIsAutoPlaying(false);
+      // Wait for pipeline execution to advance to Release Guardian gate
+      await new Promise((r) => setTimeout(r, 2400));
+      setActiveStep(3);
+    } catch (err) {
+      console.error('Auto tour execution error:', err);
+    } finally {
+      setIsAutoPlaying(false);
+    }
   };
 
   if (isDismissed) {

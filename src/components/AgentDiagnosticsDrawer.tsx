@@ -92,7 +92,7 @@ export const AgentDiagnosticsDrawer: React.FC<AgentDiagnosticsDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#0E1017] border-l border-white/[0.15] h-full shadow-2xl overflow-y-auto flex flex-col p-6 space-y-6 text-xs"
+        className="w-full max-w-xl bg-[#0E1017] border-l border-white/[0.15] h-full shadow-2xl overflow-y-auto flex flex-col p-4 sm:p-6 space-y-5 sm:space-y-6 text-xs"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}

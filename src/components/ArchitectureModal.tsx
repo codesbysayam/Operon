@@ -93,15 +93,15 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({ isOpen, on
   return (
     <div
       id="architecture-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl bg-[#0E1017] border border-white/[0.15] rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-xs"
+        className="w-full max-w-4xl bg-[#0E1017] border border-white/[0.15] rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] text-xs"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between bg-white/[0.02]">
+        <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between bg-white/[0.02]">
           <div className="flex items-center space-x-3">
             <div className="p-2.5 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
               <Layers className="w-5 h-5" />

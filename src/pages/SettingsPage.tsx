@@ -25,7 +25,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   return (
     <div
       id="settings-page"
-      className="flex-1 overflow-y-auto px-6 py-6 text-white space-y-6 max-w-5xl select-none font-sans"
+      className="flex-1 overflow-y-auto p-4 md:p-6 text-white space-y-6 max-w-5xl w-full mx-auto select-none font-sans"
     >
       {/* Header Banner */}
       <div className="p-6 md:p-8 rounded-[24px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">

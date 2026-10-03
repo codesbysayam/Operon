@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { WorkflowDefinition, WorkspaceType, WorkflowTemplate } from '../types';
+import {
+  WorkflowDefinition,
+  WorkspaceType,
+  WorkflowTemplate,
+} from '../types';
 import {
   GitMerge,
   Plus,
@@ -15,6 +19,12 @@ import {
   Users,
   Lock,
   Building2,
+  Copy,
+  Download,
+  Upload,
+  Search,
+  Check,
+  Bookmark,
 } from 'lucide-react';
 import { CreateWorkflowModal } from '../components/CreateWorkflowModal';
 import { StatusBadge } from '../components/StatusBadge';
@@ -30,6 +40,7 @@ interface WorkflowsPageProps {
   isExecuting: boolean;
   templates?: WorkflowTemplate[];
   onInstantiateTemplate?: (templateId: string) => void;
+  onDuplicateWorkflow?: (wfId: string) => void;
 }
 
 export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
@@ -42,10 +53,20 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
   isExecuting,
   templates = WORKFLOW_TEMPLATES,
   onInstantiateTemplate,
+  onDuplicateWorkflow,
 }) => {
   const [activeTab, setActiveTab] = useState<'pipelines' | 'templates'>('pipelines');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filterWorkspace, setFilterWorkspace] = useState<string>(activeWorkspace);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
   React.useEffect(() => {
     setFilterWorkspace(activeWorkspace);
@@ -60,19 +81,71 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
 
   const filteredWorkflows = workflows.filter((w) => {
     if (filterWorkspace !== 'all' && w.workspace !== filterWorkspace) return false;
+    if (
+      searchQuery.trim() &&
+      !w.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+      !w.description.toLowerCase().includes(searchQuery.toLowerCase())
+    ) {
+      return false;
+    }
     return true;
   });
 
   const filteredTemplates = templates.filter((t) => {
     if (filterWorkspace !== 'all' && t.workspace !== filterWorkspace) return false;
+    if (
+      searchQuery.trim() &&
+      !t.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+      !t.description.toLowerCase().includes(searchQuery.toLowerCase())
+    ) {
+      return false;
+    }
     return true;
   });
+
+  const handleExportAll = () => {
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(workflows, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('download', `operon-workflows-export-${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    showToast('All workflows exported to JSON.');
+  };
+
+  const handleImportSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const parsed = JSON.parse(importJsonText);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((w) => onCreateWorkflow(w));
+        showToast(`Imported ${parsed.length} workflows.`);
+      } else if (parsed.name) {
+        onCreateWorkflow(parsed);
+        showToast(`Imported workflow: ${parsed.name}`);
+      } else {
+        showToast('Invalid workflow JSON format.');
+        return;
+      }
+      setIsImportModalOpen(false);
+      setImportJsonText('');
+    } catch (err) {
+      showToast('Error parsing JSON.');
+    }
+  };
 
   return (
     <div
       id="workflows-page"
       className="flex-1 overflow-y-auto px-6 py-6 text-white space-y-6 select-none font-sans max-w-[1600px] mx-auto w-full"
     >
+      {toastMessage && (
+        <div className="fixed top-5 right-5 z-50 bg-[#FFB000] text-[#08090D] font-bold text-xs px-4 py-2 rounded-xl shadow-2xl animate-fade-in">
+          {toastMessage}
+        </div>
+      )}
+
       {/* Header Banner */}
       <div className="p-6 md:p-8 rounded-[24px] bg-white/[0.04] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -81,16 +154,34 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
             <span className="text-white/20">•</span>
             <span className="meta-label">Release Guardian Enforced</span>
           </div>
-          <h1 className="page-title leading-tight">Multi-Agent Workflows & Templates</h1>
+          <h1 className="page-title leading-tight">Multi-Agent Workflows &amp; Templates</h1>
           <p className="text-xs text-white/50 mt-1">
             Configure automated pipelines combining AI agents with deterministic policy guardrails and production blueprints.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="btn-secondary text-xs h-9 px-3 flex items-center gap-1.5 cursor-pointer"
+            title="Import workflow JSON schema"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import</span>
+          </button>
+
+          <button
+            onClick={handleExportAll}
+            className="btn-secondary text-xs h-9 px-3 flex items-center gap-1.5 cursor-pointer"
+            title="Export all workflows as JSON"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export All</span>
+          </button>
+
           <button
             onClick={() => setIsModalOpen(true)}
-            className="btn-primary min-h-[40px] px-5 text-xs flex items-center gap-2 cursor-pointer"
+            className="btn-primary min-h-[38px] px-4 text-xs flex items-center gap-2 cursor-pointer shadow-md"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Create Custom Workflow</span>
@@ -98,49 +189,62 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
         </div>
       </div>
 
-      {/* Main View Tabs (Pipelines vs Template Gallery) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
+      {/* Filter & View Switcher Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-3 text-xs">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setActiveTab('pipelines')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'pipelines'
                 ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
             <GitMerge className="w-3.5 h-3.5" />
-            Active Pipelines ({filteredWorkflows.length})
+            <span>Active Pipelines ({filteredWorkflows.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('templates')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'templates'
                 ? 'bg-[#FFB000]/10 text-[#FFB000] border border-[#FFB000]/30'
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#5EA0FF]" />
-            Production Template Library ({templates.length})
+            <span>Production Template Library ({templates.length})</span>
           </button>
         </div>
 
-        {/* Filter Tabs Capsule */}
-        <div className="flex items-center space-x-1 bg-white/[0.04] p-1 rounded-full border border-white/[0.08] w-fit">
-          {(['all', 'support', 'finance', 'hr', 'operations'] as const).map((ws) => (
-            <button
-              key={ws}
-              onClick={() => handleSelectWorkspaceTab(ws)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition-all cursor-pointer ${
-                filterWorkspace === ws
-                  ? 'bg-[#FFB000] text-[#08090D] shadow-sm'
-                  : 'text-white/50 hover:text-white'
-              }`}
-            >
-              {ws === 'all' ? 'All Workspaces' : ws}
-            </button>
-          ))}
+        {/* Search & Workspace Filters */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search workflows..."
+              className="w-full pl-8 pr-3 py-1.5 bg-white/[0.03] border border-white/[0.08] focus:border-[#FFB000]/60 rounded-xl text-xs text-white placeholder:text-white/35 outline-none transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center space-x-1 bg-white/[0.04] p-1 rounded-full border border-white/[0.08] w-fit">
+            {(['all', 'support', 'finance', 'hr', 'operations'] as const).map((ws) => (
+              <button
+                key={ws}
+                onClick={() => handleSelectWorkspaceTab(ws)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition-all cursor-pointer ${
+                  filterWorkspace === ws
+                    ? 'bg-[#FFB000] text-[#08090D] shadow-sm'
+                    : 'text-white/50 hover:text-white'
+                }`}
+              >
+                {ws === 'all' ? 'All Workspaces' : ws}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -158,7 +262,22 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
                   <span className="font-mono text-[10px] text-white/50 bg-white/[0.06] px-2 py-0.5 rounded uppercase">
                     {wf.workspace}
                   </span>
-                  <StatusBadge status={wf.status} size="xs" />
+                  <div className="flex items-center gap-1.5">
+                    {onDuplicateWorkflow && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDuplicateWorkflow(wf.id);
+                          showToast('Workflow duplicated.');
+                        }}
+                        title="Duplicate workflow"
+                        className="p-1 rounded bg-white/[0.04] hover:bg-white/[0.1] text-white/60 hover:text-white cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                    )}
+                    <StatusBadge status={wf.status} size="xs" />
+                  </div>
                 </div>
 
                 <div>
@@ -274,7 +393,12 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
 
                 <div className="pt-3 border-t border-white/[0.06]">
                   <button
-                    onClick={() => onInstantiateTemplate && onInstantiateTemplate(tpl.id)}
+                    onClick={() => {
+                      if (onInstantiateTemplate) {
+                        onInstantiateTemplate(tpl.id);
+                        showToast(`Deployed template: ${tpl.name}`);
+                      }
+                    }}
                     className="w-full py-2 bg-[#5EA0FF]/15 hover:bg-[#5EA0FF]/25 border border-[#5EA0FF]/30 text-[#5EA0FF] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -287,16 +411,67 @@ export const WorkflowsPage: React.FC<WorkflowsPageProps> = ({
         </div>
       )}
 
-      {/* Create Workflow Modal */}
+      {/* CREATE WORKFLOW MODAL */}
       <CreateWorkflowModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onCreate={(newWf) => {
           onCreateWorkflow({ ...newWf, workspace: activeWorkspace });
           setIsModalOpen(false);
+          showToast(`Workflow created: ${newWf.name}`);
         }}
         activeWorkspace={activeWorkspace}
       />
+
+      {/* IMPORT WORKFLOW MODAL */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-[#0E1015] border border-white/[0.1] rounded-[24px] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div className="flex items-center space-x-2">
+                <Upload className="w-4 h-4 text-[#FFB000]" />
+                <h3 className="text-sm font-semibold text-white">Import Workflow JSON</h3>
+              </div>
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="p-1 rounded-lg text-white/40 hover:text-white cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleImportSubmit} className="space-y-3 text-xs">
+              <p className="text-white/60">
+                Paste a single workflow JSON object or an array of workflow definitions:
+              </p>
+              <textarea
+                rows={8}
+                required
+                value={importJsonText}
+                onChange={(e) => setImportJsonText(e.target.value)}
+                placeholder='{ "name": "My Custom Pipeline", "description": "...", "workspace": "support", "pipeline": [] }'
+                className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-[#FFB000]/60 rounded-xl p-3 text-white font-mono outline-none resize-none"
+              />
+
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t border-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(false)}
+                  className="btn-secondary text-xs h-9 px-4 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary text-xs h-9 px-5 cursor-pointer"
+                >
+                  Import Schema
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

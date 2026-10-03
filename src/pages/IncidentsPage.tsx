@@ -57,7 +57,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
   const activeIncidentsCount = incidents.filter((i) => i.status !== 'RESOLVED').length;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 md:p-6 max-w-7xl mx-auto w-full select-none space-y-6">
       {/* Top Banner Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
@@ -356,8 +356,8 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
 
       {/* Chaos Simulation Modal */}
       {isChaosModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#0E1015] border border-purple-500/30 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#0E1015] border border-purple-500/30 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-pink-400" />

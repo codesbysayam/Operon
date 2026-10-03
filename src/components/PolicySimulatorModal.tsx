@@ -129,15 +129,15 @@ export const PolicySimulatorModal: React.FC<PolicySimulatorModalProps> = ({
   return (
     <div
       id="policy-simulator-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl bg-[#0E1017] border border-white/[0.15] rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl bg-[#0E1017] border border-white/[0.15] rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="p-6 border-b border-white/[0.08] flex items-center justify-between bg-white/[0.02]">
+        <div className="p-4 sm:p-6 border-b border-white/[0.08] flex items-center justify-between bg-white/[0.02]">
           <div className="flex items-center space-x-3">
             <div className="p-2.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-[#5EA0FF]">
               <Sliders className="w-5 h-5" />
@@ -164,6 +164,34 @@ export const PolicySimulatorModal: React.FC<PolicySimulatorModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+          {/* Workspace Domain Selector */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-mono uppercase tracking-wider text-white/50 font-bold">
+                Operational Domain Workspace
+              </label>
+              <span className="text-[10px] font-mono text-white/40">
+                Active: {simWorkspace.toUpperCase()}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(['support', 'finance', 'hr', 'operations'] as WorkspaceType[]).map((ws) => (
+                <button
+                  key={ws}
+                  type="button"
+                  onClick={() => setSimWorkspace(ws)}
+                  className={`py-1.5 px-2.5 rounded-xl border text-center transition-all cursor-pointer font-semibold text-xs capitalize ${
+                    simWorkspace === ws
+                      ? 'bg-white/[0.12] border-white/40 text-white shadow-sm'
+                      : 'bg-white/[0.03] border-white/[0.08] text-white/60 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  {ws === 'support' ? '🎧 Customer Support' : ws === 'finance' ? '💳 Finance & Invoices' : ws === 'hr' ? '👥 HR Provisioning' : '⚙️ Operations'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Quick Presets */}
           <div className="space-y-2">
             <label className="text-[10px] font-mono uppercase tracking-wider text-white/50 font-bold">

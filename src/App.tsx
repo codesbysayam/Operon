@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAppStore } from './orchestrator/store';
 import { Header } from './components/Header';
 import { Sidebar, PageTab } from './components/Sidebar';
@@ -6,18 +6,26 @@ import { DashboardPage } from './components/DashboardPage';
 import { WorkflowsPage } from './pages/WorkflowsPage';
 import { WorkflowDetailPage } from './pages/WorkflowDetailPage';
 import { ApprovalsPage } from './pages/ApprovalsPage';
+import { CasesPage } from './pages/CasesPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { ActivityPage } from './pages/ActivityPage';
+import { AuditPage } from './pages/AuditPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { GovernancePage } from './pages/GovernancePage';
 import { IncidentsPage } from './pages/IncidentsPage';
+import { HealthPage } from './pages/HealthPage';
+import { DemoScenariosPage } from './pages/DemoScenariosPage';
+import { JudgeModePage } from './pages/JudgeModePage';
+import { CommandPalette } from './components/CommandPalette';
 import { ToastContainer } from './components/ToastContainer';
 import { PolicySimulatorModal } from './components/PolicySimulatorModal';
 import { ExecutionReplayTheaterModal } from './components/ExecutionReplayTheaterModal';
 import { GovernanceCertificateModal } from './components/GovernanceCertificateModal';
 import { ArchitectureModal } from './components/ArchitectureModal';
+import { CreateWorkflowModal } from './components/CreateWorkflowModal';
+import { OperatorProfileModal } from './components/OperatorProfileModal';
 import { WorkflowDefinition, WorkspaceType, ApprovalCase } from './types';
 import {
   LayoutDashboard,
@@ -30,8 +38,11 @@ import {
   Plus,
   Zap,
   X,
+  Sparkles,
+  Award,
+  FolderKanban,
+  Menu,
 } from 'lucide-react';
-import { WorkflowTipBanner, DeployButtonWithTip } from './components/WorkflowTipTooltip';
 
 export function App() {
   const store = useAppStore();
@@ -39,6 +50,8 @@ export function App() {
   const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowDefinition | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   // Additional Feature Modals State
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -48,10 +61,26 @@ export function App() {
   const [certificateCase, setCertificateCase] = useState<ApprovalCase | null>(null);
   const [isArchitectureOpen, setIsArchitectureOpen] = useState(false);
 
-  // New Workflow Modal Form State
-  const [wfName, setWfName] = useState('');
-  const [wfDesc, setWfDesc] = useState('');
-  const [wfWorkspace, setWfWorkspace] = useState<WorkspaceType>(store.activeWorkspace);
+  // Global Keyboard Shortcuts Listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd/Ctrl + K => Command Palette
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+
+    const handleOpenPaletteEvent = () => setIsCommandPaletteOpen(true);
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('open-command-palette', handleOpenPaletteEvent);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('open-command-palette', handleOpenPaletteEvent);
+    };
+  }, []);
 
   const pendingApprovalsCount = store.cases.filter((c) => c.status === 'pending').length;
   const activeAgentsCount = store.agents.filter((a) => a.status === 'active').length;
@@ -80,20 +109,6 @@ export function App() {
     }
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!wfName.trim()) return;
-    store.createWorkflow({
-      name: wfName,
-      description: wfDesc || 'Custom automated multi-agent operational workflow.',
-      workspace: wfWorkspace,
-    });
-    setWfName('');
-    setWfDesc('');
-    setIsCreateModalOpen(false);
-    setActivePage('workflows');
-  };
-
   const renderActivePage = () => {
     if (selectedWorkflow && activePage === 'workflows') {
       return (
@@ -103,6 +118,9 @@ export function App() {
           onTriggerRun={store.triggerWorkflowRun}
           isExecuting={store.isExecuting}
           executionMode={store.executionMode}
+          onDuplicateWorkflow={store.duplicateWorkflow}
+          onSaveAsTemplate={store.saveWorkflowAsTemplate}
+          onValidateWorkflow={store.validateWorkflow}
         />
       );
     }
@@ -128,14 +146,20 @@ export function App() {
             onViewAllCases={() => setActivePage('approvals')}
             onSelectWorkflow={handleSelectWorkflow}
             onOpenCreateWorkflow={() => setIsCreateModalOpen(true)}
-            onNavigateToTab={(tab) => setActivePage(tab as PageTab)}
+            onNavigateToTab={(tab) => {
+              setSelectedWorkflow(null);
+              setActivePage(tab as PageTab);
+            }}
             activeAgentsCount={store.agents.filter((a) => a.status === 'active').length}
             onOpenReplay={handleOpenReplay}
             onOpenCertificate={handleOpenCertificate}
             onOpenSimulator={() => setIsSimulatorOpen(true)}
             onOpenArchitecture={() => setIsArchitectureOpen(true)}
             onOpenDemoScenario={handleLaunchDemoScenario}
+            onRunScenario={store.runScenario}
             onInjectDemoCase={store.injectDemoCase}
+            onResetDemoData={store.resetDemoData}
+            onResetAndRunDemo={store.resetAndRunDemo}
           />
         );
 
@@ -151,6 +175,7 @@ export function App() {
             isExecuting={store.isExecuting}
             templates={store.workflowTemplates}
             onInstantiateTemplate={store.instantiateWorkflowTemplate}
+            onDuplicateWorkflow={store.duplicateWorkflow}
           />
         );
 
@@ -177,6 +202,36 @@ export function App() {
             onEscalateCase={store.escalateCase}
             onAddCaseNote={store.addCaseNote}
             onBulkTag={store.bulkTagCases}
+          />
+        );
+
+      case 'cases':
+        return (
+          <CasesPage
+            cases={store.cases}
+            activeWorkspace={store.activeWorkspace}
+            setActiveWorkspace={store.setActiveWorkspace}
+            onApprove={store.approveCase}
+            onReject={store.rejectCase}
+            onBatchApprove={store.batchApproveCases}
+            onBatchReject={store.batchRejectCases}
+            onOpenReplay={handleOpenReplay}
+            onOpenCertificate={handleOpenCertificate}
+            onAssignCase={store.assignCase}
+            onEscalateCase={store.escalateCase}
+            onAddCaseNote={store.addCaseNote}
+            onCreateCase={store.createCase}
+            onEditCase={store.editCase}
+            onChangePriority={store.changePriority}
+            onChangeStatus={store.changeStatus}
+            onAddTag={store.addTag}
+            onRemoveTag={store.removeTag}
+            onAddComment={store.addComment}
+            onCloseCase={store.closeCase}
+            onReopenCase={store.reopenCase}
+            onRecordFeedback={store.recordFeedback}
+            auditLogs={store.auditLogs}
+            decisionHistory={store.decisionHistory}
           />
         );
 
@@ -214,11 +269,78 @@ export function App() {
       case 'skills':
         return <SkillsPage />;
 
+      case 'audit':
+        return (
+          <AuditPage
+            logs={store.auditLogs}
+            cases={store.cases}
+            onNavigateToCase={(caseId) => {
+              setActivePage('cases');
+            }}
+            onNavigateToTab={(tab) => {
+              setSelectedWorkflow(null);
+              setActivePage(tab as PageTab);
+            }}
+          />
+        );
+
       case 'activity':
-        return <ActivityPage logs={store.auditLogs} />;
+        return (
+          <AuditPage
+            logs={store.auditLogs}
+            cases={store.cases}
+            onNavigateToCase={(caseId) => {
+              setActivePage('cases');
+            }}
+            onNavigateToTab={(tab) => {
+              setSelectedWorkflow(null);
+              setActivePage(tab as PageTab);
+            }}
+          />
+        );
 
       case 'analytics':
         return <AnalyticsPage analytics={store.analytics} />;
+
+      case 'health':
+        return (
+          <HealthPage
+            agents={store.agents}
+            systemChecks={store.systemChecks}
+            onRunSystemCheck={store.runSystemCheck}
+            onCheckDataIntegrity={store.checkDataIntegrity}
+          />
+        );
+
+      case 'demo':
+        return (
+          <DemoScenariosPage
+            onRunScenario={store.runScenario}
+            onApproveCase={store.approveCase}
+            onOpenReplay={handleOpenReplay}
+            onNavigateToTab={(tab) => {
+              setSelectedWorkflow(null);
+              setActivePage(tab as PageTab);
+            }}
+            cases={store.cases}
+            isExecuting={store.isExecuting}
+          />
+        );
+
+      case 'judge':
+        return (
+          <JudgeModePage
+            onRunScenario={store.runScenario}
+            onApproveCase={store.approveCase}
+            onOpenReplay={handleOpenReplay}
+            onOpenCertificate={handleOpenCertificate}
+            onNavigateToTab={(tab) => {
+              setSelectedWorkflow(null);
+              setActivePage(tab as PageTab);
+            }}
+            cases={store.cases}
+          />
+        );
 
       case 'settings':
         return (
@@ -248,7 +370,7 @@ export function App() {
   }));
 
   return (
-    <div className="bg-[#08090D] text-[#F5F5F7] min-h-screen flex flex-col font-sans selection:bg-[#FFB000] selection:text-black antialiased relative">
+    <div className="bg-[#090A0C] text-[#F5F5F7] min-h-screen flex flex-col font-sans selection:bg-[#FFB000] selection:text-black antialiased relative">
       {/* Top Console Header */}
       <Header
         activeWorkspace={store.activeWorkspace}
@@ -271,12 +393,14 @@ export function App() {
         }}
         onOpenSimulator={() => setIsSimulatorOpen(true)}
         onOpenArchitecture={() => setIsArchitectureOpen(true)}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onOpenMobileMenu={() => setIsMobileDrawerOpen(true)}
         isProfileModalOpen={isProfileModalOpen}
         setIsProfileModalOpen={setIsProfileModalOpen}
       />
 
       <div className="flex flex-1 overflow-hidden relative z-10">
-        {/* Desktop Sidebar Rail (250px) */}
+        {/* Desktop Sidebar Rail & Mobile Drawer */}
         <Sidebar
           activePage={activePage}
           setActivePage={(page) => {
@@ -285,7 +409,11 @@ export function App() {
           }}
           pendingApprovalsCount={pendingApprovalsCount}
           activeAgentsCount={activeAgentsCount}
-          openIncidentsCount={store.incidents.filter((i) => i.status === 'INVESTIGATING' || i.status === 'MITIGATED').length}
+          openIncidentsCount={
+            store.incidents.filter(
+              (i) => i.status === 'INVESTIGATING' || i.status === 'MITIGATED'
+            ).length
+          }
           agents={store.agents}
           store={store}
           activeWorkspace={store.activeWorkspace}
@@ -293,6 +421,8 @@ export function App() {
           onOpenProfileModal={() => setIsProfileModalOpen(true)}
           onOpenSimulator={() => setIsSimulatorOpen(true)}
           onOpenArchitecture={() => setIsArchitectureOpen(true)}
+          isMobileOpen={isMobileDrawerOpen}
+          onCloseMobile={() => setIsMobileDrawerOpen(false)}
         />
 
         {/* Main Content Area */}
@@ -301,32 +431,39 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-4 left-4 right-4 z-40 bg-[#0E1015] border border-white/[0.12] rounded-2xl p-2 flex items-center justify-around shadow-2xl">
+      {/* Mobile Bottom Navigation Bar (< 768px) */}
+      <nav
+        id="mobile-bottom-nav"
+        className="fixed bottom-0 inset-x-0 z-40 bg-[#0A0B0E]/95 backdrop-blur-md border-t border-white/[0.08] px-2 py-1.5 flex items-center justify-around md:hidden pb-safe font-sans select-none shadow-lg"
+      >
         <button
           onClick={() => {
             setSelectedWorkflow(null);
             setActivePage('dashboard');
           }}
-          className={`p-2 rounded-xl flex flex-col items-center gap-1 text-[10px] cursor-pointer transition-colors ${
-            activePage === 'dashboard' ? 'text-[#FFB000]' : 'text-white/50 hover:text-white'
+          className={`flex flex-col items-center justify-center py-1 px-2 rounded-lg transition-colors cursor-pointer min-w-[56px] ${
+            activePage === 'dashboard'
+              ? 'text-[#FFB000]'
+              : 'text-white/50 hover:text-white/80'
           }`}
         >
           <LayoutDashboard className="w-4 h-4" />
-          <span>Overview</span>
+          <span className="text-[10px] font-medium mt-0.5 tracking-tight">Overview</span>
         </button>
 
         <button
           onClick={() => {
             setSelectedWorkflow(null);
-            setActivePage('workflows');
+            setActivePage('cases');
           }}
-          className={`p-2 rounded-xl flex flex-col items-center gap-1 text-[10px] cursor-pointer transition-colors ${
-            activePage === 'workflows' ? 'text-[#FFB000]' : 'text-white/50 hover:text-white'
+          className={`flex flex-col items-center justify-center py-1 px-2 rounded-lg transition-colors cursor-pointer min-w-[56px] ${
+            activePage === 'cases'
+              ? 'text-[#FFB000]'
+              : 'text-white/50 hover:text-white/80'
           }`}
         >
-          <GitMerge className="w-4 h-4" />
-          <span>Workflows</span>
+          <FolderKanban className="w-4 h-4" />
+          <span className="text-[10px] font-medium mt-0.5 tracking-tight">Cases</span>
         </button>
 
         <button
@@ -334,43 +471,70 @@ export function App() {
             setSelectedWorkflow(null);
             setActivePage('approvals');
           }}
-          className={`p-2 rounded-xl flex flex-col items-center gap-1 text-[10px] cursor-pointer transition-colors relative ${
-            activePage === 'approvals' ? 'text-[#FFB000]' : 'text-white/50 hover:text-white'
+          className={`flex flex-col items-center justify-center py-1 px-2 rounded-lg transition-colors cursor-pointer min-w-[56px] relative ${
+            activePage === 'approvals'
+              ? 'text-[#FFB000]'
+              : 'text-white/50 hover:text-white/80'
           }`}
         >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Approvals</span>
-          {pendingApprovalsCount > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#FFB000]" />
-          )}
+          <div className="relative">
+            <ShieldCheck className="w-4 h-4" />
+            {pendingApprovalsCount > 0 && (
+              <span className="absolute -top-1 -right-2 min-w-3.5 h-3.5 px-1 rounded-full bg-[#FFB000] text-[#090A0C] font-mono text-[9px] font-bold flex items-center justify-center">
+                {pendingApprovalsCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-medium mt-0.5 tracking-tight">Approvals</span>
         </button>
 
         <button
           onClick={() => {
             setSelectedWorkflow(null);
-            setActivePage('agents');
+            setActivePage('workflows');
           }}
-          className={`p-2 rounded-xl flex flex-col items-center gap-1 text-[10px] cursor-pointer transition-colors ${
-            activePage === 'agents' ? 'text-[#FFB000]' : 'text-white/50 hover:text-white'
+          className={`flex flex-col items-center justify-center py-1 px-2 rounded-lg transition-colors cursor-pointer min-w-[56px] ${
+            activePage === 'workflows'
+              ? 'text-[#FFB000]'
+              : 'text-white/50 hover:text-white/80'
           }`}
         >
-          <Users className="w-4 h-4" />
-          <span>Agents</span>
+          <GitMerge className="w-4 h-4" />
+          <span className="text-[10px] font-medium mt-0.5 tracking-tight">Workflows</span>
         </button>
 
         <button
-          onClick={() => {
-            setSelectedWorkflow(null);
-            setActivePage('settings');
-          }}
-          className={`p-2 rounded-xl flex flex-col items-center gap-1 text-[10px] cursor-pointer transition-colors ${
-            activePage === 'settings' ? 'text-[#FFB000]' : 'text-white/50 hover:text-white'
-          }`}
+          onClick={() => setIsMobileDrawerOpen(true)}
+          className="flex flex-col items-center justify-center py-1 px-2 rounded-lg transition-colors cursor-pointer text-white/50 hover:text-white/80 min-w-[56px]"
+          aria-label="Open Navigation Drawer"
         >
-          <Settings className="w-4 h-4" />
-          <span>Settings</span>
+          <Menu className="w-4 h-4" />
+          <span className="text-[10px] font-medium mt-0.5 tracking-tight">More</span>
         </button>
-      </div>
+      </nav>
+
+      {/* Global Command Palette */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onNavigate={(tab) => {
+          setSelectedWorkflow(null);
+          setActivePage(tab);
+        }}
+        onSelectWorkflow={handleSelectWorkflow}
+        onSelectCase={(c) => {
+          setActivePage('cases');
+        }}
+        onOpenSimulator={() => setIsSimulatorOpen(true)}
+        onOpenArchitecture={() => setIsArchitectureOpen(true)}
+        onRunDemoWorkflow={() => {
+          setSelectedWorkflow(store.workflows[0]);
+          setActivePage('workflows');
+        }}
+        workflows={store.workflows}
+        cases={store.cases}
+        activeWorkspace={store.activeWorkspace}
+      />
 
       {/* Toast Notification Container */}
       <ToastContainer
@@ -381,109 +545,25 @@ export function App() {
       />
 
       {/* Global Create Workflow Modal */}
-      {isCreateModalOpen && (
-        <div
-          id="create-workflow-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-          onClick={() => setIsCreateModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg bg-[#0E1015] border border-white/[0.12] rounded-[24px] p-6 shadow-2xl space-y-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-2.5 rounded-xl bg-white/[0.06] text-[#FFB000] border border-white/[0.08]">
-                  <Zap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">Create New Workflow</h3>
-                  <p className="text-xs text-white/50">Configure multi-agent pipeline parameters</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.06] cursor-pointer transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <CreateWorkflowModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreate={(wf) => {
+          store.createWorkflow(wf);
+          setActivePage('workflows');
+        }}
+        activeWorkspace={store.activeWorkspace}
+      />
 
-            <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <label className="font-semibold text-white/70 uppercase tracking-wider text-[10px] font-mono">
-                  Workflow Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={wfName}
-                  onChange={(e) => setWfName(e.target.value)}
-                  placeholder="e.g. Automated Invoice Reconciliation Pipeline"
-                  className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-[#FFB000]/60 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 outline-none transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-white/70 uppercase tracking-wider text-[10px] font-mono">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  value={wfDesc}
-                  onChange={(e) => setWfDesc(e.target.value)}
-                  placeholder="Describe intent, constraints, and target outcomes..."
-                  className="w-full bg-white/[0.04] border border-white/[0.08] focus:border-[#FFB000]/60 rounded-xl p-3 text-xs text-white placeholder:text-white/30 outline-none transition-colors resize-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-white/70 uppercase tracking-wider text-[10px] font-mono">
-                  Assign Workspace
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(['support', 'finance', 'hr', 'operations'] as WorkspaceType[]).map((ws) => (
-                    <button
-                      key={ws}
-                      type="button"
-                      onClick={() => setWfWorkspace(ws)}
-                      className={`py-2 px-2 rounded-xl font-semibold text-xs capitalize transition-all border cursor-pointer ${
-                        wfWorkspace === ws
-                          ? 'bg-[#FFB000] text-[#08090D] border-amber-300 shadow-sm'
-                          : 'bg-white/[0.04] text-white/70 border-white/[0.08] hover:text-white hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      {ws}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Contextual Workflow Tip */}
-              <WorkflowTipBanner workspace={wfWorkspace} />
-
-              <div className="pt-4 flex items-center justify-end space-x-2 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="btn-secondary text-xs h-9 px-4"
-                >
-                  Cancel
-                </button>
-                <DeployButtonWithTip workspace={wfWorkspace} align="end">
-                  <button
-                    type="submit"
-                    className="btn-primary text-xs h-9 px-4"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Deploy Workflow</span>
-                  </button>
-                </DeployButtonWithTip>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Operator Governance Profile Modal */}
+      <OperatorProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        activeWorkspace={store.activeWorkspace}
+        setActiveWorkspace={store.setActiveWorkspace}
+        executionMode={store.executionMode}
+        setExecutionMode={store.setExecutionMode}
+      />
 
       {/* Interactive Policy Boundary Simulator Modal */}
       <PolicySimulatorModal
