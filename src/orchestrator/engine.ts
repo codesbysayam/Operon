@@ -12,20 +12,27 @@ export async function runMultiAgentPipeline(
   mode: ExecutionMode = 'demo'
 ): Promise<MultiAgentOrchestrationResult> {
   if (mode === 'live') {
-    try {
-      const response = await fetch('/api/gemini/orchestrate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload: inputPayload }),
-      });
+    const response = await fetch('/api/gemini/orchestrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: inputPayload }),
+    });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.steps) return data;
-      }
-    } catch (err) {
-      console.warn('Live Gemini API proxy failed or offline, falling back to deterministic demo engine:', err);
+    if (!response.ok) {
+      throw new Error(`Live orchestration failed: HTTP ${response.status}`);
     }
+
+    const data: unknown = await response.json();
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('steps' in data) ||
+      !Array.isArray((data as { steps?: unknown }).steps)
+    ) {
+      throw new Error('Live orchestration returned an invalid response: expected a steps array.');
+    }
+
+    return data as MultiAgentOrchestrationResult;
   }
 
   // Deterministic Demo Engine Output
