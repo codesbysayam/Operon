@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AgentInfo, SystemCheckItem, DataIntegrityItem } from '../types';
 import { AGENT_WORKFORCE } from '../data/agentsAndSkills';
+import { calculateFleetHealth } from '../orchestrator/invariants';
 import { INITIAL_SYSTEM_CHECKS } from '../data/advancedOpsData';
 
 interface HealthPageProps {
@@ -52,7 +53,8 @@ export const HealthPage: React.FC<HealthPageProps> = ({
   ]);
   const [isCheckingIntegrity, setIsCheckingIntegrity] = useState(false);
 
-  const activeCount = agents.filter((a) => a.status === 'active').length;
+  const fleetHealth = calculateFleetHealth(agents);
+  const activeCount = fleetHealth.activeAgents;
 
   const handleRunSystemCheck = async () => {
     setIsRunningCheck(true);
@@ -203,7 +205,7 @@ export const HealthPage: React.FC<HealthPageProps> = ({
               </h2>
             </div>
             <span className="text-xs font-mono text-white/50">
-              {activeCount} / {agents.length} Agents Online
+              {activeCount} / {agents.length} Agents Online · {fleetHealth.averageLatencyMs}ms avg latency
             </span>
           </div>
 
