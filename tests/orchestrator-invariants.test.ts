@@ -1,92 +1,88 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateFleetHealth, evaluateStepInvariants } from '../src/orchestrator/engine';
-import type { AgentInfo, GovernancePolicy, WorkflowStep } from '../src/types';
+import { calculateFleetHealth, evaluatePolicySimulation } from '../src/orchestrator/invariants';
+import type { AgentInfo, PolicyConfig } from '../src/types';
 
-const agent = undefined;
-const step = (overrides: Partial<WorkflowStep> = {}): WorkflowStep => ({
-  id: 'step-1',
-  name: 'Process request',
-  assignedAgent: 'agent-1',
-  requiredSkill: 'review',
-  status: 'pending',
-  inputDescription: 'Test input',
+const policyConfig: PolicyConfig = {
+  autoRefundLimit: 100,
+  fraudReviewThreshold: 30,
+  fraudEscalationThreshold: 70,
+  requireApprovalForPolicyExceptions: true,
+  requireApprovalForHighValueInvoices: 1000,
+  requireApprovalForAccessElevation: true,
+};
+
+const agent = (overrides: Partial<AgentInfo> = {}): AgentInfo => ({
+  id: 'agent-1',
+  name: 'Operations Agent',
+  role: 'planner',
+  avatar: '',
+  description: '',
+  skills: [],
+  status: 'idle',
+  totalTasks: 0,
+  accuracyRate: 0,
   ...overrides,
 });
 
-const policy = (overrides: Partial<GovernancePolicy> = {}): GovernancePolicy => ({
-  id: 'policy-1',
-  name: 'Human review required',
-  scope: 'workflow',
-  enforcement: 'require_human',
-  description: 'Require human approval for approval steps',
-  active: true,
-  violationCount: 0,
-  ...overrides,
+test('empty fleet returns stable zero metrics without NaN values', () => {
+  assert.deepEqual(calculateFleetHealth([]), {
+    totalAgents: 0,
+    activeAgents: 0,
+    averageLatencyMs: 0,
+    averageAccuracyRate: 0,
+    totalTasks: 0,
+  });
 });
 
-test('explicit approval requirement always requests human approval', () => {
-  const result = evaluateStepInvariants(step({ requiresApproval: true }), agent, []);
-  assert.equal(result.allowed, true);
-  assert.equal(result.requiresApproval, true);
-  assert.match(result.policyName ?? '', /POL-01/);
-});
+test('fleet health aggregates active agents, latency, accuracy and task totals', () => {
+  const result = calculateFleetHealth([
+    agent({ id: 'a', status: 'active', avgLatencyMs: 100, accuracyRate: 90, totalTasks: 10 }),
+    agent({ id: 'b', status: 'idle', avgLatencyMs: 200, accuracyRate: 80, totalTasks: 5 }),
+  ]);
 
-test('active require_human policy gates approval-named steps', () => {
-  const result = evaluateStepInvariants(
-    step({ name: 'Manager approval' }),
-    agent,
-    [policy({ name: 'Manager sign-off' })],
-  );
   assert.deepEqual(result, {
-    allowed: true,
-    requiresApproval: true,
-    policyName: 'Manager sign-off',
+    totalAgents: 2,
+    activeAgents: 1,
+    averageLatencyMs: 150,
+    averageAccuracyRate: 85,
+    totalTasks: 15,
   });
 });
 
-test('inactive policies do not gate steps', () => {
-  const result = evaluateStepInvariants(
-    step({ name: 'Manager approval' }),
-    agent,
-    [policy({ active: false })],
-  );
-  assert.deepEqual(result, { allowed: true, requiresApproval: false });
+test('amount above the configured refund cap requires human review', () => {
+  const result = evaluatePolicySimulation(150, 10, 'SUPPORT', policyConfig);
+  assert.equal(result.verdict, 'HUMAN_REVIEW');
+  assert.equal(result.rule, 'RULE_MONETARY_CAP_EXCEEDED');
 });
 
-test('require_human policy does not gate unrelated step names', () => {
-  const result = evaluateStepInvariants(step({ name: 'Generate report' }), agent, [policy()]);
-  assert.deepEqual(result, { allowed: true, requiresApproval: false });
+test('high-value amount at or above manager threshold requires manager approval', () => {
+  const result = evaluatePolicySimulation(1000, 10, 'SUPPORT', policyConfig);
+  assert.equal(result.verdict, 'MANAGER_APPROVAL');
+  assert.equal(result.rule, 'RULE_MONETARY_CAP_EXCEEDED');
 });
 
-test('audit-only policies do not convert a step into a human approval gate', () => {
-  const result = evaluateStepInvariants(
-    step({ name: 'Manager approval' }),
-    agent,
-    [policy({ enforcement: 'audit_log' })],
-  );
-  assert.deepEqual(result, { allowed: true, requiresApproval: false });
+test('critical fraud risk is rejected before ordinary review', () => {
+  const result = evaluatePolicySimulation(50, 70, 'SUPPORT', policyConfig);
+  assert.equal(result.verdict, 'REJECT');
+  assert.equal(result.rule, 'RULE_CRITICAL_FRAUD_ESCALATION');
 });
 
-test('fleet health handles an empty agent fleet without NaN values', () => {
-  const result = calculateFleetHealth([]);
-  assert.deepEqual(result, {
-    healthScore: 0,
-    activeCount: 0,
-    avgLatency: 0,
-    totalCompleted: 0,
-  });
+test('elevated fraud risk requires specialist review', () => {
+  const result = evaluatePolicySimulation(50, 30, 'SUPPORT', policyConfig);
+  assert.equal(result.verdict, 'HUMAN_REVIEW');
+  assert.equal(result.rule, 'RULE_ANOMALY_REVIEW_REQUIRED');
 });
 
-test('fleet health aggregates active agents, latency and completed tasks', () => {
-  const agents: AgentInfo[] = [
-    { id: 'a', name: 'A', domain: 'ops', status: 'active', description: '', version: '1', successRate: 90, completedTasks: 10, skills: [], latencyMs: 100, invariants: [] },
-    { id: 'b', name: 'B', domain: 'ops', status: 'idle', description: '', version: '1', successRate: 80, completedTasks: 5, skills: [], latencyMs: 200, invariants: [] },
-  ];
-  assert.deepEqual(calculateFleetHealth(agents), {
-    healthScore: 85,
-    activeCount: 1,
-    avgLatency: 150,
-    totalCompleted: 15,
-  });
+test('amount and risk within configured limits are automatically approved', () => {
+  const result = evaluatePolicySimulation(50, 10, 'SUPPORT', policyConfig);
+  assert.equal(result.verdict, 'AUTO_APPROVE');
+  assert.equal(result.rule, 'RULE_AUTOMATED_COMPLIANCE_PASS');
+});
+
+test('finance category uses the high-value invoice limit', () => {
+  const belowInvoiceLimit = evaluatePolicySimulation(500, 10, 'FINANCE', policyConfig);
+  const aboveInvoiceLimit = evaluatePolicySimulation(1100, 10, 'FINANCE', policyConfig);
+  assert.equal(belowInvoiceLimit.verdict, 'AUTO_APPROVE');
+  assert.equal(aboveInvoiceLimit.verdict, 'MANAGER_APPROVAL');
 });
