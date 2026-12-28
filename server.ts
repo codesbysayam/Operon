@@ -3,7 +3,7 @@ import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: '256kb' }));
 
@@ -268,6 +268,19 @@ app.post('/api/events', async (req, res) => {
     console.error('OPERON Webhook API Error:', err);
     res.status(500).json({ success: false, error: 'Internal server error processing event' });
   }
+});
+
+// Normalize JSON parser failures so malformed and oversized requests receive safe API responses.
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(err);
+  const parserError = err as { type?: string; status?: number };
+  if (parserError?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body exceeds the 256kb limit.' });
+  }
+  if (parserError instanceof SyntaxError && parserError.status === 400) {
+    return res.status(400).json({ error: 'Request body must contain valid JSON.' });
+  }
+  return next(err);
 });
 
 // Serve Frontend in Development via Vite Middleware or Static Dist in Production
