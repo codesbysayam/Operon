@@ -52,6 +52,7 @@ import {
   calculatePriorityEngine,
 } from '../data/advancedOpsData';
 import { AGENT_WORKFORCE, SKILL_REGISTRY } from '../data/agentsAndSkills';
+import { evaluatePolicySimulation } from './invariants';
 
 export interface AppStoreState {
   executionMode: ExecutionMode;
@@ -2232,29 +2233,8 @@ export function useAppStore(): AppStoreState {
 
   // Policy Simulator & Testing
   const runPolicySimulation = (amount: number, risk: number, category?: string, isVip?: boolean) => {
-    let verdict: 'AUTO_APPROVE' | 'HUMAN_REVIEW' | 'MANAGER_APPROVAL' | 'REJECT' = 'AUTO_APPROVE';
-    let reason = '';
-    let rule = 'RULE_STANDARD_AUTO_APPROVE';
-
-    if (amount > (category === 'FINANCE' ? policyConfig.requireApprovalForHighValueInvoices : policyConfig.autoRefundLimit)) {
-      verdict = amount >= 1000 ? 'MANAGER_APPROVAL' : 'HUMAN_REVIEW';
-      reason = `Amount ($${amount.toFixed(2)}) exceeds configured monetary limit ($${category === 'FINANCE' ? policyConfig.requireApprovalForHighValueInvoices : policyConfig.autoRefundLimit}.00). Release Guardian human sign-off required.`;
-      rule = 'RULE_MONETARY_CAP_EXCEEDED';
-    } else if (risk >= policyConfig.fraudEscalationThreshold) {
-      verdict = 'REJECT';
-      reason = `Anomaly Risk score (${risk}/100) breaches critical fraud escalation barrier (${policyConfig.fraudEscalationThreshold}). Immediate policy rejection.`;
-      rule = 'RULE_CRITICAL_FRAUD_ESCALATION';
-    } else if (risk >= policyConfig.fraudReviewThreshold) {
-      verdict = 'HUMAN_REVIEW';
-      reason = `Anomaly Risk score (${risk}/100) exceeds standard automated threshold (${policyConfig.fraudReviewThreshold}). Paused for fraud specialist review.`;
-      rule = 'RULE_ANOMALY_REVIEW_REQUIRED';
-    } else {
-      verdict = 'AUTO_APPROVE';
-      reason = `Amount ($${amount.toFixed(2)}) and Risk score (${risk}/100) within configured limits. Release Guardian authorizes automated pass.`;
-      rule = 'RULE_AUTOMATED_COMPLIANCE_PASS';
-    }
-
-    return { verdict, reason, rule };
+    void isVip;
+    return evaluatePolicySimulation(amount, risk, category, policyConfig);
   };
 
   const runPolicyTestCases = () => {
