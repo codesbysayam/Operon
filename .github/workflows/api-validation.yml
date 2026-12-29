@@ -1,0 +1,45 @@
+name: Operon API Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "server.ts"
+      - "tests/api-validation.test.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/api-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server.ts"
+      - "tests/api-validation.test.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/api-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operon-api-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: TypeScript validation
+        run: bun run lint
+      - name: API regression tests
+        run: bun run test:api
+      - name: Production build
+        run: bun run build
