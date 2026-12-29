@@ -69,7 +69,7 @@ test('rejects invalid webhook payload shapes and workspace values', async () => 
 test('returns a safe JSON 400 for malformed JSON', async () => {
   const response = await post('/api/events', '{broken');
   assert.equal(response.status, 400);
-  assert.match(response.headers.get('content-type') || '', /application\\/json/);
+  assert.match(response.headers.get('content-type') || '', /application\/json/);
   assert.deepEqual(await response.json(), { error: 'Request body must contain valid JSON.' });
 });
 
