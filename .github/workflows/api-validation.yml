@@ -32,15 +32,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: npm
+          bun-version: latest
       - name: Install locked dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
       - name: TypeScript validation
-        run: npm run lint
+        run: bun run lint
       - name: API regression tests
-        run: npm run test:api
+        run: bun run test:api
       - name: Production build
-        run: npm run build
+        run: bun run build
